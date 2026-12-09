@@ -35,4 +35,4 @@ On Windows, the app stores redacted JSON-line logs in `%APPDATA%\vrcft-go\logs\`
 
 ## Project documentation
 
-For development, architecture, package checks, and current evidence, see the [project specifications](docs/project/README.md), [milestones](docs/project/milestones.md), and [generated project status](docs/project/status.md). The status page is generated evidence and may lag behind source changes.
+For development, architecture, and package checks, see the [project specifications](docs/project/README.md). The completed milestone plan and last generated status are kept in the [project completion archive](docs/project/archive/2026-12-09-project-completion/README.md).

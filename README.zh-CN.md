@@ -34,4 +34,4 @@ Windows 上的脱敏 JSON 行日志保存在 `%APPDATA%\vrcft-go\logs\`。“诊
 
 ## 项目文档
 
-开发、架构、包检查和当前证据详见[项目规范](docs/project/README.md)、[里程碑](docs/project/milestones.md)和[生成的项目状态](docs/project/status.md)。项目状态是生成的证据，可能晚于当前源码改动。
+开发、架构与包检查详见[项目规范](docs/project/README.md)。已完成的里程碑和最后一次生成的状态报告保存在[项目完成归档](docs/project/archive/2026-12-09-project-completion/README.md)。

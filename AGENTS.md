@@ -4,8 +4,7 @@
 
 - Read `README.md` for the repository entry points and common commands.
 - Read `docs/project/README.md` for the authoritative package and subsystem map.
-- Read `docs/project/milestones.md` for dependency order and completion criteria.
-- Read `docs/project/status.md` for generated evidence and current blockers. Treat it as generated output, not as the source of requirements.
+- Read `docs/project/archive/2026-12-09-project-completion/` only when historical milestone and status evidence is relevant. There is no active milestone or generated project status report.
 - Package ownership, responsibilities, dependencies, and executable checks live in `docs/project/packages/`.
 - Cross-package subsystem contracts live in `docs/project/subsystems/`.
 - Approved designs live in `docs/superpowers/specs/`; implementation plans live in `docs/superpowers/plans/`.
@@ -40,9 +39,7 @@ Clear only `.go-gocache/` when a reproducible Go command reports cache corruptio
 
 - Run the narrowest relevant package checks while developing, then the plan- or package-spec-required checks before completion.
 - Set the fixed `GOCACHE` above before every `go test`, `go vet`, `go generate`, `go run`, or build command.
-- Use `go run ./cmd/projectstatus` for a fresh terminal report.
-- Use `go run ./cmd/projectstatus -write` only when intentionally refreshing `docs/project/status.md` from a clean reviewed source commit.
-- Use `go run ./cmd/projectstatus -check` to detect stale generated status.
+- Keep `projectstatus` available for a future major development cycle. Do not run status generation or freshness checks during routine development; resume them only when a new milestone cycle is defined.
 - Generated Go files must be changed through their repository generator; inspect the resulting diff for unrelated changes.
 
-When requirements disagree, direct user instructions govern, followed by the approved design, implementation plan, package/subsystem specifications, and generated status in that order.
+When requirements disagree, direct user instructions govern, followed by the approved design, implementation plan, and package/subsystem specifications in that order. Archived milestone and status files are historical evidence.
