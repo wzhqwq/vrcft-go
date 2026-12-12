@@ -50,6 +50,12 @@ func knownChannel(id ChannelID) bool {
 	return id >= ChannelEyeLeftGazeX && id <= ChannelID(channelCount)
 }
 
+// ChannelValue projects one channel with its validity from a frame value.
+// A false validity must be rendered as unavailable, regardless of value.
+func ChannelValue(eye trackingmodel.EyeSample, expressions trackingmodel.ExpressionSet, id ChannelID) (float32, bool) {
+	return rawChannelValue(eye, expressions, id)
+}
+
 func rawChannelValue(frame trackingmodel.EyeSample, expressions trackingmodel.ExpressionSet, id ChannelID) (float32, bool) {
 	switch id {
 	case ChannelEyeLeftGazeX:

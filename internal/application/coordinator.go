@@ -44,6 +44,11 @@ type coordinator struct {
 	planner            activationPlanner
 	installer          *planInstaller
 	pipeline           framePipeline
+	consumers          *consumerRegistry
+	consumerCommands   chan consumerCommand
+	pipelineCommands   chan pipelineCommand
+	runDone            <-chan struct{}
+	previewSinks       map[uint64]*processingPreviewSink
 	tracking           sourceRemover
 	runtime            runtimePublisher
 	status             *statusStore
@@ -60,6 +65,12 @@ type coordinator struct {
 }
 
 func (c *coordinator) run(ctx context.Context, inputs coordinatorInputs, ready chan<- struct{}) {
+	defer func() {
+		for id, sink := range c.previewSinks {
+			delete(c.previewSinks, id)
+			close(sink.output)
+		}
+	}()
 	if ctx == nil {
 		ctx = context.Background()
 	}
@@ -84,6 +95,11 @@ func (c *coordinator) run(ctx context.Context, inputs coordinatorInputs, ready c
 		select {
 		case <-ctx.Done():
 			return
+		case command := <-c.consumerCommands:
+			c.handleConsumerCommand(ctx, command)
+		case command := <-c.pipelineCommands:
+			c.pipeline = command.replacement
+			command.reply <- nil
 		case change, ok := <-avatarChanges:
 			if !ok {
 				avatarChanges = nil
@@ -137,6 +153,12 @@ func (c *coordinator) activate(ctx context.Context, change osc.AvatarChange) {
 	}
 	outcome := c.installer.install(ctx, current)
 	c.current = outcome.plan
+	if c.consumers != nil && !c.consumers.empty() {
+		if err := c.installer.reconcileConsumers(ctx, c.current, c.consumers); err != nil {
+			outcome.runtimeErr = fmt.Errorf("reconcile consumers: %w", err)
+			outcome.outputBlocked = true
+		}
+	}
 	c.driveProbe = parameterDriveProbe{}
 	c.lastDrivePublishNS = 0
 	if usablePlan(outcome.plan) {
@@ -151,11 +173,15 @@ func (c *coordinator) activate(ctx context.Context, change osc.AvatarChange) {
 }
 
 func (c *coordinator) process(ctx context.Context, frame tracking.MergedFrame, nowNS int64) {
-	if ctx.Err() != nil || !c.hasUsablePlan(frame.Generation) {
+	if c.installer != nil && c.installer.trackingGeneration != 0 && frame.Generation != c.installer.trackingGeneration {
+		return
+	}
+	usable := c.hasUsablePlan(frame.Generation)
+	if ctx.Err() != nil || !usable && (c.consumers == nil || c.consumers.empty()) {
 		return
 	}
 
-	generation := c.current.Generation()
+	generation := frame.Generation
 	canonical, err := c.pipeline.ProcessAt(frame, nowNS)
 	if err != nil {
 		c.failRuntime(fmt.Errorf("process generation %d: %w", generation, err))
@@ -163,6 +189,10 @@ func (c *coordinator) process(ctx context.Context, frame tracking.MergedFrame, n
 	}
 	if canonical.Generation != generation {
 		c.failRuntime(fmt.Errorf("processed generation %d does not match plan generation %d", canonical.Generation, generation))
+		return
+	}
+	c.publishProcessingPreview(frame, canonical, nowNS)
+	if !usable {
 		return
 	}
 
@@ -179,7 +209,7 @@ func (c *coordinator) process(ctx context.Context, frame tracking.MergedFrame, n
 			return
 		}
 	}
-	if err := c.runtime.Publish(generation, snapshot); err != nil {
+	if err := c.runtime.Publish(c.current.Generation(), snapshot); err != nil {
 		c.failRuntime(fmt.Errorf("publish OSC generation %d: %w", generation, err))
 		return
 	}
@@ -208,7 +238,7 @@ func (c *coordinator) refreshDriveStatus(frame tracking.MergedFrame, canonical p
 		return
 	}
 	c.status.update(func(status *Status) {
-		if status.PlanGeneration == frame.Generation {
+		if c.current != nil && status.PlanGeneration == c.current.Generation() {
 			status.PlanParameters = next
 		}
 	})
@@ -228,7 +258,14 @@ func sameParameterDrive(left, right []ParameterDriveStatus) bool {
 }
 
 func (c *coordinator) hasUsablePlan(generation uint64) bool {
-	return !c.outputBlocked && usablePlan(c.current) && generation == c.current.Generation()
+	if c.outputBlocked || !usablePlan(c.current) {
+		return false
+	}
+	trackingGeneration := c.current.Generation()
+	if c.installer != nil && c.installer.trackingGeneration != 0 {
+		trackingGeneration = c.installer.trackingGeneration
+	}
+	return generation == trackingGeneration
 }
 
 func usablePlan(plan planView) bool {

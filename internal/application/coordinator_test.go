@@ -60,6 +60,86 @@ func TestCoordinatorParameterDriveStatusFollowsPlanAndInput(t *testing.T) {
 	}
 }
 
+func TestCoordinatorProcessesConsumerInputWithoutAvatar(t *testing.T) {
+	registry := newConsumerRegistry()
+	registry.add(ConsumerDescription{Channels: []processing.ChannelID{processing.ChannelEyeLeftOpenness}})
+	pipeline := &fakeFramePipeline{result: processing.CanonicalFrame{Generation: 1, EyeActive: true}}
+	c := &coordinator{
+		pipeline: pipeline, consumers: registry, runtime: newFakeRuntimePublisher(),
+		status: newStatusStore(nil), clock: newMonotonicClock(nil),
+	}
+	c.process(context.Background(), tracking.MergedFrame{Generation: 1, Sequence: 1}, 100)
+	if got := len(pipeline.snapshotCalls()); got != 1 {
+		t.Fatalf("consumer-only pipeline calls = %d, want 1", got)
+	}
+}
+
+func TestCoordinatorRegistersAndRemovesPreviewConsumerWithoutAvatar(t *testing.T) {
+	harness := newCoordinatorHarness(t)
+	id, err := harness.coordinator.registerConsumer(context.Background(), ConsumerDescription{Channels: []processing.ChannelID{processing.ChannelEyeLeftOpenness}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if id == 0 {
+		t.Fatal("consumer ID is zero")
+	}
+	frame := tracking.MergedFrame{Generation: harness.coordinator.installer.trackingGeneration, Sequence: 1}
+	harness.pipeline.result = processing.CanonicalFrame{Generation: frame.Generation}
+	harness.merged <- frame
+	select {
+	case <-harness.pipeline.notify:
+	case <-time.After(time.Second):
+		t.Fatal("consumer-only frame did not reach pipeline")
+	}
+	if err := harness.coordinator.removeConsumer(context.Background(), id); err != nil {
+		t.Fatal(err)
+	}
+	if !harness.coordinator.consumers.empty() {
+		t.Fatal("consumer removal left registry populated")
+	}
+}
+
+func TestCoordinatorDuplicatePreviewNeedDoesNotRestartTracking(t *testing.T) {
+	harness := newCoordinatorHarness(t)
+	description := ConsumerDescription{Channels: []processing.ChannelID{processing.ChannelEyeLeftOpenness}}
+	first, err := harness.coordinator.registerConsumer(context.Background(), description)
+	if err != nil {
+		t.Fatal(err)
+	}
+	initialGeneration := harness.coordinator.installer.trackingGeneration
+	second, err := harness.coordinator.registerConsumer(context.Background(), description)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := harness.coordinator.installer.trackingGeneration; got != initialGeneration {
+		t.Fatalf("duplicate need advanced tracking generation from %d to %d", initialGeneration, got)
+	}
+	_ = harness.coordinator.removeConsumer(context.Background(), first)
+	_ = harness.coordinator.removeConsumer(context.Background(), second)
+}
+
+func TestCoordinatorReplacesPipelineBeforeNextFrame(t *testing.T) {
+	harness := newCoordinatorHarness(t)
+	id, err := harness.coordinator.registerConsumer(context.Background(), ConsumerDescription{Channels: []processing.ChannelID{processing.ChannelEyeLeftOpenness}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer harness.coordinator.removeConsumer(context.Background(), id)
+	replacement := &fakeFramePipeline{result: processing.CanonicalFrame{Generation: harness.coordinator.installer.trackingGeneration}, notify: make(chan struct{}, 1)}
+	if err := harness.coordinator.replacePipeline(context.Background(), replacement); err != nil {
+		t.Fatal(err)
+	}
+	harness.merged <- tracking.MergedFrame{Generation: harness.coordinator.installer.trackingGeneration, Sequence: 1}
+	select {
+	case <-replacement.notify:
+	case <-time.After(time.Second):
+		t.Fatal("replacement did not process next frame")
+	}
+	if got := len(harness.pipeline.snapshotCalls()); got != 0 {
+		t.Fatalf("old pipeline processed %d frames after replacement", got)
+	}
+}
+
 func TestCoordinatorProcessesNewFrameImmediatelyAndLatestFrameOnTick(t *testing.T) {
 	harness := newCoordinatorHarness(t)
 	harness.coordinator.current = coordinatorReadyPlan(t, 7)
@@ -659,11 +739,15 @@ func newCoordinatorHarnessWithPlanner(t *testing.T, planner activationPlanner) *
 		planner:   planner,
 		installer: installer,
 		pipeline:  pipeline,
+		consumers: newConsumerRegistry(),
+		consumerCommands: make(chan consumerCommand),
+		pipelineCommands: make(chan pipelineCommand),
 		tracking:  trackingControl,
 		runtime:   runtime,
 		status:    status,
 		clock:     clock,
 	}
+	harness.coordinator.runDone = harness.done
 	go func() {
 		defer close(harness.done)
 		harness.coordinator.run(ctx, harness.inputs, nil)

@@ -173,6 +173,55 @@ type SettingsSaveResponse struct {
 	Problem         *Problem             `json:"problem,omitempty"`
 }
 
+type ProcessingResponse struct {
+	Revision     uint64                `json:"revision"`
+	UpdatedAt    time.Time             `json:"updatedAt"`
+	FileRevision uint64                `json:"fileRevision"`
+	Processing   userconfig.Processing `json:"processing"`
+	Problem      *Problem              `json:"problem,omitempty"`
+}
+
+type ProcessingValidationResponse struct {
+	Revision   uint64                `json:"revision"`
+	UpdatedAt  time.Time             `json:"updatedAt"`
+	Processing userconfig.Processing `json:"processing"`
+	Problem    *Problem              `json:"problem,omitempty"`
+}
+
+type ProcessingSaveResponse struct {
+	Revision     uint64                `json:"revision"`
+	UpdatedAt    time.Time             `json:"updatedAt"`
+	FileRevision uint64                `json:"fileRevision"`
+	Processing   userconfig.Processing `json:"processing"`
+	Persisted    bool                  `json:"persisted"`
+	Applied      bool                  `json:"applied"`
+	Problem      *Problem              `json:"problem,omitempty"`
+}
+
+type ProcessingPreviewResponse struct {
+	Token   uint64   `json:"token"`
+	Problem *Problem `json:"problem,omitempty"`
+}
+
+type ProcessingChannelSampleDTO struct {
+	Channel      string  `json:"channel"`
+	Input        float32 `json:"input"`
+	InputValid   bool    `json:"inputValid"`
+	Applied      float32 `json:"applied"`
+	AppliedValid bool    `json:"appliedValid"`
+	Draft        float32 `json:"draft"`
+	DraftValid   bool    `json:"draftValid"`
+}
+
+type ProcessingSampleEvent struct {
+	Token      uint64                       `json:"token"`
+	Generation uint64                       `json:"generation"`
+	Revision   uint64                       `json:"revision"`
+	AtNS       int64                        `json:"atNs"`
+	Warmup     bool                         `json:"warmup"`
+	Channels   []ProcessingChannelSampleDTO `json:"channels"`
+}
+
 func pluginDTO(snapshot plugins.RuntimeSnapshot) PluginDTO {
 	return PluginDTO{
 		ID:                  snapshot.ID,

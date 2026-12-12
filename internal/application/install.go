@@ -34,6 +34,7 @@ type planInstaller struct {
 	tracking             generationControl
 	osc                  catalogControl
 	pluginControlTimeout time.Duration
+	trackingGeneration   uint64
 }
 
 type installOutcome struct {
@@ -68,11 +69,21 @@ func (installer *planInstaller) install(ctx context.Context, current activation)
 	}
 
 	generation := current.plan.Generation()
-	if err := installer.tracking.SetGeneration(generation); err != nil {
-		outcome.runtimeErr = fmt.Errorf("advance tracking generation to %d: %w", generation, err)
+	trackingGeneration := generation
+	if installer.trackingGeneration >= trackingGeneration {
+		if installer.trackingGeneration == ^uint64(0) {
+			outcome.runtimeErr = fmt.Errorf("tracking generation exhausted")
+			installer.deactivateAll(ctx, plugins, nil, &outcome)
+			return outcome
+		}
+		trackingGeneration = installer.trackingGeneration + 1
+	}
+	if err := installer.tracking.SetGeneration(trackingGeneration); err != nil {
+		outcome.runtimeErr = fmt.Errorf("advance tracking generation to %d: %w", trackingGeneration, err)
 		installer.deactivateAll(ctx, plugins, nil, &outcome)
 		return outcome
 	}
+	installer.trackingGeneration = trackingGeneration
 
 	failedDeactivation := make(map[string]bool)
 	installer.deactivateAll(ctx, plugins, failedDeactivation, &outcome)
@@ -93,6 +104,7 @@ func (installer *planInstaller) install(ctx context.Context, current activation)
 		if !matches {
 			continue
 		}
+		subscription.Generation = trackingGeneration
 		if err := installer.control(ctx, func(controlCtx context.Context) error {
 			return installer.plugins.UpdateSubscription(controlCtx, plugin.ID, subscription)
 		}); err != nil {

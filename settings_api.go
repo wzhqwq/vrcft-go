@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/wzhqwq/vrcft-go/internal/application"
+	"github.com/wzhqwq/vrcft-go/internal/processing"
 	"github.com/wzhqwq/vrcft-go/internal/userconfig"
 )
 
@@ -27,8 +28,16 @@ type settingsSnapshot struct {
 // SettingsAPI is the Wails-safe settings surface. Persisted file revisions and
 // module revisions intentionally use separate counters.
 type SettingsAPI struct {
-	backend settingsBackend
-	store   *moduleStore[settingsSnapshot]
+	backend           settingsBackend
+	store             *moduleStore[settingsSnapshot]
+	processingPrepare func(userconfig.Processing) (processing.Config, error)
+	processingApply   func(context.Context, processing.Config) error
+	previewStart      func(context.Context, application.ConsumerDescription, *processing.Config) (uint64, <-chan application.ProcessingSnapshot, error)
+	previewUpdate     func(context.Context, uint64, processing.Config) error
+	previewStop       func(context.Context, uint64) error
+	previewEmit       func(context.Context, ProcessingSampleEvent)
+	previewStreams    map[uint64]previewSubscription
+	previewWG         sync.WaitGroup
 
 	gate      chan struct{}
 	loaded    userconfig.Loaded
@@ -52,13 +61,15 @@ func newSettingsAPI(backend settingsBackend, defaults userconfig.Candidate, now 
 		store: newModuleStore(settingsSnapshot{
 			settings: defaults.Clone(),
 		}, cloneSettingsSnapshot, now),
-		lifecycle:     lifecycle,
-		cancel:        cancel,
-		done:          make(chan struct{}),
-		subscriptions: make(map[uint64]context.CancelFunc),
+		lifecycle:      lifecycle,
+		cancel:         cancel,
+		done:           make(chan struct{}),
+		subscriptions:  make(map[uint64]context.CancelFunc),
+		previewStreams: make(map[uint64]previewSubscription),
 	}
 	api.gate = make(chan struct{}, 1)
 	api.gate <- struct{}{}
+	api.processingPrepare = prepareProcessingConfig
 	return api
 }
 
@@ -245,6 +256,10 @@ func (api *SettingsAPI) close() {
 		// arrives. Acquiring the gate waits for that admitted operation to
 		// reconcile its private token and (when changed) its one publication.
 		<-api.gate
+		for _, stream := range api.previewStreams {
+			stream.cancel()
+		}
+		api.previewWG.Wait()
 		api.subscriptionsMu.Lock()
 		close(api.done)
 		for _, cancel := range api.subscriptions {

@@ -51,6 +51,21 @@ func channelNames() map[processing.ChannelID]string {
 	return copy
 }
 
+// ProcessingChannelID resolves a stable wire channel name.
+func ProcessingChannelID(name string) (processing.ChannelID, error) {
+	id, ok := channelByName[name]
+	if !ok {
+		return 0, processing.ErrUnknownChannel
+	}
+	return id, nil
+}
+
+// ProcessingChannelName returns the stable wire name for a runtime channel.
+func ProcessingChannelName(id processing.ChannelID) (string, bool) {
+	name, ok := nameByChannel[id]
+	return name, ok
+}
+
 func processingToWire(config processing.Config) (Processing, error) {
 	if _, err := processing.NewPipeline(config); err != nil {
 		return Processing{}, err
@@ -138,6 +153,15 @@ func processingFromWire(wire Processing) (processing.Config, error) {
 		return processing.Config{}, err
 	}
 	return config, nil
+}
+
+// ProcessingConfig validates a Processing DTO and returns an owned runtime
+// configuration suitable for preparing a replacement pipeline before saving.
+func ProcessingConfig(wire Processing) (processing.Config, error) {
+	if err := ValidateCandidateBounds(Candidate{Processing: wire}); err != nil {
+		return processing.Config{}, err
+	}
+	return processingFromWire(wire)
 }
 
 func channelToWire(channel processing.ChannelConfig) (ProcessingChannel, error) {

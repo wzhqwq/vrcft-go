@@ -31,6 +31,18 @@ func TestExpressionChannelsRoundTripEveryID(t *testing.T) {
 	}
 }
 
+func TestChannelValueUsesValidityForPreviewProjection(t *testing.T) {
+	eye := trackingmodel.EyeSample{LeftGaze: trackingmodel.Vec2{X: 0.25, Y: -0.5}}
+	if _, valid := ChannelValue(eye, trackingmodel.ExpressionSet{}, ChannelEyeLeftGazeX); valid {
+		t.Fatal("unmarked gaze value was presented as valid")
+	}
+	eye.Valid = trackingmodel.EyeValidLeftGaze
+	value, valid := ChannelValue(eye, trackingmodel.ExpressionSet{}, ChannelEyeLeftGazeX)
+	if !valid || value != 0.25 {
+		t.Fatalf("valid gaze = (%v, %t), want (0.25, true)", value, valid)
+	}
+}
+
 func TestEyeChannelsHaveStableValues(t *testing.T) {
 	tests := []struct {
 		name string

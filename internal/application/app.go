@@ -238,6 +238,9 @@ func productionApplicationDependencies() applicationDependencies {
 				planner:   planner,
 				installer: installer,
 				pipeline:  pipeline,
+				consumers: newConsumerRegistry(),
+				consumerCommands: make(chan consumerCommand),
+				pipelineCommands: make(chan pipelineCommand),
 				tracking:  trackingService,
 				runtime:   runtime,
 				status:    status,
@@ -521,6 +524,72 @@ func (a *Application) PluginConfig(id string) (pluginapi.Config, bool) {
 	return config.Clone(), true
 }
 
+// UpdateProcessing installs a validated, fresh processing pipeline at a
+// coordinator frame boundary. It does not persist settings.
+func (a *Application) UpdateProcessing(ctx context.Context, config processing.Config) error {
+	if err := a.requireRunning(ctx); err != nil {
+		return err
+	}
+	replacement, err := processing.NewPipeline(config)
+	if err != nil {
+		return err
+	}
+	runner, ok := a.coordinator.(*coordinatorRunner)
+	if !ok || runner.coordinator == nil {
+		return ErrInvalidLifecycle
+	}
+	return runner.coordinator.replacePipeline(ctx, replacement)
+}
+
+// StartProcessingPreview registers a bounded tracking consumer. A nil draft
+// requests only applied values, as used by the data overview.
+func (a *Application) StartProcessingPreview(ctx context.Context, description ConsumerDescription, draftConfig *processing.Config) (uint64, <-chan ProcessingSnapshot, error) {
+	if err := a.requireRunning(ctx); err != nil {
+		return 0, nil, err
+	}
+	var draft *processing.Pipeline
+	if draftConfig != nil {
+		var err error
+		draft, err = processing.NewPipeline(*draftConfig)
+		if err != nil {
+			return 0, nil, err
+		}
+	}
+	runner, ok := a.coordinator.(*coordinatorRunner)
+	if !ok || runner.coordinator == nil {
+		return 0, nil, ErrInvalidLifecycle
+	}
+	return runner.coordinator.registerPreview(ctx, description, draft)
+}
+
+// UpdateProcessingPreview replaces only a draft evaluator. Plugin requirements
+// and the active OSC processing pipeline are unchanged.
+func (a *Application) UpdateProcessingPreview(ctx context.Context, id uint64, config processing.Config) error {
+	if err := a.requireRunning(ctx); err != nil {
+		return err
+	}
+	draft, err := processing.NewPipeline(config)
+	if err != nil {
+		return err
+	}
+	runner, ok := a.coordinator.(*coordinatorRunner)
+	if !ok || runner.coordinator == nil {
+		return ErrInvalidLifecycle
+	}
+	return runner.coordinator.updatePreviewDraft(ctx, id, draft)
+}
+
+func (a *Application) StopProcessingPreview(ctx context.Context, id uint64) error {
+	if err := a.requireRunning(ctx); err != nil {
+		return err
+	}
+	runner, ok := a.coordinator.(*coordinatorRunner)
+	if !ok || runner.coordinator == nil {
+		return ErrInvalidLifecycle
+	}
+	return runner.coordinator.removeConsumer(ctx, id)
+}
+
 // SetPluginEnabled changes the desired enabled state of one plugin while the
 // application owns a running backend.
 func (a *Application) SetPluginEnabled(ctx context.Context, id string, enabled bool) error {
@@ -643,6 +712,7 @@ func (runner *coordinatorRunner) Start(ctx context.Context, inputs coordinatorIn
 	runner.done = make(chan struct{})
 	ready := runner.ready
 	done := runner.done
+	runner.coordinator.runDone = done
 	runner.mu.Unlock()
 
 	go func() {

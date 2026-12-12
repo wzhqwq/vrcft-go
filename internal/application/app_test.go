@@ -32,6 +32,52 @@ func TestValidateConfigChecksWithoutConstructingApplication(t *testing.T) {
 	}
 }
 
+func TestApplicationUpdateProcessingSwapsRunningPipeline(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	done := make(chan struct{})
+	coordinator := &coordinator{pipeline: &fakeFramePipeline{}, pipelineCommands: make(chan pipelineCommand), runDone: done}
+	go func() {
+		defer close(done)
+		coordinator.run(ctx, coordinatorInputs{}, nil)
+	}()
+	app := &Application{lifecycle: applicationRunning, coordinator: &coordinatorRunner{coordinator: coordinator}}
+	if err := app.UpdateProcessing(ctx, processing.DefaultConfig()); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := coordinator.pipeline.(*processing.Pipeline); !ok {
+		t.Fatalf("active pipeline = %T, want *processing.Pipeline", coordinator.pipeline)
+	}
+	cancel()
+	<-done
+}
+
+func TestApplicationPreviewConsumerCanStartUpdateAndStop(t *testing.T) {
+	harness := newCoordinatorHarness(t)
+	app := &Application{lifecycle: applicationRunning, coordinator: &coordinatorRunner{coordinator: harness.coordinator}}
+	description := ConsumerDescription{Channels: []processing.ChannelID{processing.ChannelEyeLeftOpenness}}
+	id, samples, err := app.StartProcessingPreview(context.Background(), description, nil)
+	if err != nil || id == 0 || samples == nil {
+		t.Fatalf("start preview = (%d, %v, %v)", id, samples, err)
+	}
+	draft := processing.DefaultConfig()
+	draft.DefaultChannel.Tuning.Gain = 2
+	if err := app.UpdateProcessingPreview(context.Background(), id, draft); err != nil {
+		t.Fatal(err)
+	}
+	if err := app.StopProcessingPreview(context.Background(), id); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case _, ok := <-samples:
+		if ok {
+			t.Fatal("stopped preview stream remained open")
+		}
+	default:
+		t.Fatal("stopped preview stream was not closed")
+	}
+}
+
 func TestApplicationConstructsComponentsInDependencyOrder(t *testing.T) {
 	harness := newApplicationHarness(t, "", nil)
 

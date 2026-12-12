@@ -13,6 +13,7 @@ import (
 
 	"github.com/wzhqwq/vrcft-go/internal/application"
 	"github.com/wzhqwq/vrcft-go/internal/plugins"
+	"github.com/wzhqwq/vrcft-go/internal/processing"
 	"github.com/wzhqwq/vrcft-go/internal/userconfig"
 	"github.com/wzhqwq/vrcft-go/pkg/pluginapi"
 )
@@ -123,7 +124,59 @@ func newAppWithDependencies(dependencies appDependencies) *App {
 		settingsIO: settingsIO,
 	}
 	app.diagnostics = app.runtime.diagnostics
+	app.settings.processingApply = func(ctx context.Context, config processing.Config) error {
+		app.mu.Lock()
+		backend, running := app.backend, app.lifecycle == rootRunning
+		app.mu.Unlock()
+		if !running || backend == nil {
+			return application.ErrInvalidLifecycle
+		}
+		return backend.UpdateProcessing(ctx, config)
+	}
+	app.settings.previewStart = func(ctx context.Context, description application.ConsumerDescription, draft *processing.Config) (uint64, <-chan application.ProcessingSnapshot, error) {
+		backend := app.runningApplication()
+		if backend == nil {
+			return 0, nil, application.ErrInvalidLifecycle
+		}
+		return backend.StartProcessingPreview(ctx, description, draft)
+	}
+	app.settings.previewUpdate = func(ctx context.Context, id uint64, draft processing.Config) error {
+		backend := app.runningApplication()
+		if backend == nil {
+			return application.ErrInvalidLifecycle
+		}
+		return backend.UpdateProcessingPreview(ctx, id, draft)
+	}
+	app.settings.previewStop = func(ctx context.Context, id uint64) error {
+		backend := app.runningApplication()
+		if backend == nil {
+			return application.ErrInvalidLifecycle
+		}
+		return backend.StopProcessingPreview(ctx, id)
+	}
+	app.settings.previewEmit = func(_ context.Context, event ProcessingSampleEvent) {
+		app.mu.Lock()
+		ctx := app.processCtx
+		app.mu.Unlock()
+		if ctx == nil || ctx.Err() != nil {
+			return
+		}
+		emitter := app.deps.emitter
+		if emitter == nil {
+			emitter = wailsEmitter{}
+		}
+		emitter.Emit(ctx, eventProcessingSample, event)
+	}
 	return app
+}
+
+func (a *App) runningApplication() *application.Application {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.lifecycle != rootRunning {
+		return nil
+	}
+	return a.backend
 }
 
 func productionAppDependencies() appDependencies {
@@ -581,4 +634,16 @@ func (backend *rootSettingsBackend) Save(ctx context.Context, loaded userconfig.
 		return userconfig.SaveResult{}, err
 	}
 	return store.Save(ctx, loaded, candidate)
+}
+
+func (backend *rootSettingsBackend) SaveProcessing(ctx context.Context, loaded userconfig.Loaded, expected, proposed userconfig.Processing) (userconfig.SaveResult, error) {
+	store, err := backend.current()
+	if err != nil {
+		return userconfig.SaveResult{}, err
+	}
+	processingStore, ok := store.(processingSettingsBackend)
+	if !ok {
+		return userconfig.SaveResult{}, application.ErrInvalidLifecycle
+	}
+	return processingStore.SaveProcessing(ctx, loaded, expected, proposed)
 }

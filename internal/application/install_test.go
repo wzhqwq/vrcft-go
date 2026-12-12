@@ -17,6 +17,7 @@ import (
 	"github.com/wzhqwq/vrcft-go/internal/osc"
 	"github.com/wzhqwq/vrcft-go/internal/parameters"
 	"github.com/wzhqwq/vrcft-go/internal/plugins"
+	"github.com/wzhqwq/vrcft-go/internal/processing"
 	"github.com/wzhqwq/vrcft-go/pkg/pluginapi"
 	"github.com/wzhqwq/vrcft-go/pkg/trackingmodel"
 )
@@ -39,6 +40,51 @@ func TestPlanInstallerAvatarPlannerAdapterPreservesResult(t *testing.T) {
 	}
 	if !errors.Is(got.err, avatar.ErrConfigNotFound) {
 		t.Fatalf("adapter error = %v, want errors.Is(_, avatar.ErrConfigNotFound)", got.err)
+	}
+}
+
+func TestPlanInstallerReconcilesPreviewConsumersWithoutAvatar(t *testing.T) {
+	recorder := &installRecorder{}
+	controls := newFakePlanPluginControls(recorder)
+	for index := range controls.snapshots {
+		controls.snapshots[index].Enabled = controls.snapshots[index].ID == "vendor.eye"
+	}
+	installer := newTestPlanInstaller(recorder, controls)
+	registry := newConsumerRegistry()
+	registry.add(ConsumerDescription{Channels: []processing.ChannelID{processing.ChannelEyeLeftGazeX}})
+	if err := installer.reconcileConsumers(context.Background(), nil, registry); err != nil {
+		t.Fatal(err)
+	}
+	if installer.trackingGeneration == 0 || !controls.activeState["vendor.eye"] || controls.activeState["vendor.expression"] {
+		t.Fatalf("preview-only activation: generation=%d active=%v", installer.trackingGeneration, controls.activeState)
+	}
+	registry.remove(1)
+	if err := installer.reconcileConsumers(context.Background(), nil, registry); err != nil {
+		t.Fatal(err)
+	}
+	if controls.activeState["vendor.eye"] {
+		t.Fatal("last consumer removal left eye plugin active")
+	}
+}
+
+func TestPlanInstallerAddingPreviewKeepsOSCPluginActive(t *testing.T) {
+	recorder := &installRecorder{}
+	controls := newFakePlanPluginControls(recorder)
+	for index := range controls.snapshots {
+		controls.snapshots[index].Enabled = true
+		controls.snapshots[index].Active = controls.snapshots[index].ID == "vendor.eye"
+	}
+	installer := newTestPlanInstaller(recorder, controls)
+	installer.trackingGeneration = 9
+	plan := readyInstallPlan(9)
+	registry := newConsumerRegistry()
+	expression, _ := processing.ExpressionChannel(trackingmodel.ExpressionJawOpen)
+	registry.add(ConsumerDescription{Channels: []processing.ChannelID{expression}})
+	if err := installer.reconcileConsumers(context.Background(), plan, registry); err != nil {
+		t.Fatal(err)
+	}
+	if recorder.contains("plugin.active:vendor.eye:false") {
+		t.Fatal("adding preview deactivated OSC eye plugin")
 	}
 }
 

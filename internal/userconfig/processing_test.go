@@ -32,6 +32,40 @@ func TestProcessingDefaultRoundTripAndStableNames(t *testing.T) {
 	}
 }
 
+func TestProcessingConfigValidatesWireBeforeRuntimeUse(t *testing.T) {
+	wire, err := processingToWire(processing.DefaultConfig())
+	if err != nil {
+		t.Fatal(err)
+	}
+	wire.DefaultChannel.Tuning.Gain = 1.5
+	config, err := ProcessingConfig(wire)
+	if err != nil {
+		t.Fatalf("ProcessingConfig(valid) error = %v", err)
+	}
+	if config.DefaultChannel.Tuning.Gain != 1.5 {
+		t.Fatalf("ProcessingConfig(valid) gain = %v", config.DefaultChannel.Tuning.Gain)
+	}
+	wire.DefaultChannel.Tuning.Gain = float32(math.NaN())
+	if _, err := ProcessingConfig(wire); err == nil {
+		t.Fatal("ProcessingConfig(invalid) accepted non-finite gain")
+	}
+}
+
+func TestProcessingChannelNamesResolveBothDirections(t *testing.T) {
+	for _, name := range []string{"eye.left_openness", "expression:JawOpen"} {
+		id, err := ProcessingChannelID(name)
+		if err != nil {
+			t.Fatalf("ProcessingChannelID(%q) error = %v", name, err)
+		}
+		if got, ok := ProcessingChannelName(id); !ok || got != name {
+			t.Fatalf("ProcessingChannelName(%d) = %q, %v; want %q", id, got, ok, name)
+		}
+	}
+	if _, err := ProcessingChannelID("unknown"); !errors.Is(err, processing.ErrUnknownChannel) {
+		t.Fatalf("ProcessingChannelID(unknown) error = %v", err)
+	}
+}
+
 func TestProcessingRejectsInvalidWireValues(t *testing.T) {
 	base, err := processingToWire(processing.DefaultConfig())
 	if err != nil {

@@ -37,11 +37,12 @@ type DocumentToken struct {
 // not prevent the diagnostic shell from offering Defaults for an explicit
 // repair, but are never overwritten during ordinary loading.
 type Loaded struct {
-	Settings   *Settings
-	Defaults   Candidate
-	Invalid    bool
-	Diagnostic error
-	Token      DocumentToken
+	Settings       *Settings
+	Defaults       Candidate
+	Invalid        bool
+	Diagnostic     error
+	Token          DocumentToken
+	processingHash [sha256.Size]byte
 }
 
 // SaveResult reports the authoritative snapshot after a durable save.
@@ -244,7 +245,75 @@ func (s *Store) Save(ctx context.Context, loaded Loaded, candidate Candidate) (S
 	if err := s.replaceTemporary(ctx, temporary.path, s.paths.SettingsFile, authoritative.Token); err != nil {
 		return SaveResult{}, err
 	}
-	return SaveResult{Loaded: Loaded{Settings: settingsPointer(next.Clone()), Defaults: s.defaults(), Token: temporary.token}, Changed: true}, nil
+	return SaveResult{Loaded: Loaded{Settings: settingsPointer(next.Clone()), Defaults: s.defaults(), Token: temporary.token, processingHash: fingerprintProcessing(next.Processing)}, Changed: true}, nil
+}
+
+// SaveProcessing merges a Processing edit into the latest valid settings
+// document. expected is the Processing snapshot shown when the edit began.
+// Unrelated settings changes may be merged, but a changed Processing field or
+// replacement of the original file with identical bytes is a conflict.
+func (s *Store) SaveProcessing(ctx context.Context, loaded Loaded, expected, proposed Processing) (SaveResult, error) {
+	if err := s.acquire(ctx); err != nil {
+		return SaveResult{}, err
+	}
+	defer s.release()
+	if err := ctx.Err(); err != nil {
+		return SaveResult{}, err
+	}
+	if loaded.Settings == nil || loaded.Invalid || !loaded.Token.exists {
+		return SaveResult{}, ErrInvalidLoadedState
+	}
+	current, err := s.readCurrent(ctx)
+	if err != nil {
+		return SaveResult{}, fmt.Errorf("userconfig: read authoritative settings: %w", err)
+	}
+	// An identity-only replacement must retain the ordinary Store conflict
+	// behavior. A content change can be merged after checking Processing.
+	if current.token != loaded.Token && current.token.hash == loaded.Token.hash && current.token.size == loaded.Token.size {
+		return SaveResult{}, ErrConflict
+	}
+	authoritative, err := s.decodeLoaded(current)
+	if err != nil {
+		return SaveResult{}, fmt.Errorf("userconfig: decode authoritative settings: %w", err)
+	}
+	baseline := candidateFromSettings(*authoritative.Settings)
+	baseline.Processing = expected.Clone()
+	baseline, err = canonicalCandidate(baseline)
+	if err != nil {
+		return SaveResult{}, fmt.Errorf("userconfig: validate expected processing: %w", err)
+	}
+	if fingerprintProcessing(baseline.Processing) != loaded.processingHash {
+		return SaveResult{}, ErrInvalidLoadedState
+	}
+	if !reflect.DeepEqual(authoritative.Settings.Processing, baseline.Processing) {
+		return SaveResult{}, ErrConflict
+	}
+	baseline.Processing = proposed.Clone()
+	normalized, err := canonicalCandidate(baseline)
+	if err != nil {
+		return SaveResult{}, err
+	}
+	if reflect.DeepEqual(normalized.Processing, authoritative.Settings.Processing) {
+		return SaveResult{Loaded: cloneLoaded(authoritative), Changed: false}, nil
+	}
+	if authoritative.Settings.Revision == math.MaxUint64 {
+		return SaveResult{}, ErrRevisionExhausted
+	}
+	next := authoritative.Settings.Clone()
+	next.Revision++
+	next.Processing = normalized.Processing
+	encoded, err := encodeSettingsDocument(next)
+	if err != nil {
+		return SaveResult{}, err
+	}
+	temporary, err := s.writeTemporary(ctx, encoded, ".config-*.tmp")
+	if err != nil {
+		return SaveResult{}, err
+	}
+	if err := s.replaceTemporary(ctx, temporary.path, s.paths.SettingsFile, authoritative.Token); err != nil {
+		return SaveResult{}, err
+	}
+	return SaveResult{Loaded: Loaded{Settings: settingsPointer(next.Clone()), Defaults: s.defaults(), Token: temporary.token, processingHash: fingerprintProcessing(next.Processing)}, Changed: true}, nil
 }
 
 func (s *Store) createDefaults(ctx context.Context) (Loaded, error) {
@@ -261,7 +330,7 @@ func (s *Store) createDefaults(ctx context.Context) (Loaded, error) {
 	if err := s.replaceTemporary(ctx, temporary.path, s.paths.SettingsFile, DocumentToken{}); err != nil {
 		return Loaded{}, err
 	}
-	return Loaded{Settings: settingsPointer(settings.Clone()), Defaults: candidate, Token: temporary.token}, nil
+	return Loaded{Settings: settingsPointer(settings.Clone()), Defaults: candidate, Token: temporary.token, processingHash: fingerprintProcessing(settings.Processing)}, nil
 }
 
 func (s *Store) defaults() Candidate {
@@ -382,7 +451,14 @@ func (s *Store) decodeLoaded(document documentRead) (Loaded, error) {
 	settings.Plugins = normalized.Plugins
 	settings.Processing = normalized.Processing
 	settings.OSC = normalized.OSC
-	return Loaded{Settings: settingsPointer(settings.Clone()), Defaults: s.defaults(), Token: document.token}, nil
+	return Loaded{Settings: settingsPointer(settings.Clone()), Defaults: s.defaults(), Token: document.token, processingHash: fingerprintProcessing(settings.Processing)}, nil
+}
+
+func fingerprintProcessing(value Processing) [sha256.Size]byte {
+	// Callers pass only canonically validated values, whose finite numbers and
+	// bounded strings are always JSON encodable.
+	encoded, _ := json.Marshal(value)
+	return sha256.Sum256(encoded)
 }
 
 func candidateFromSettings(settings Settings) Candidate {
