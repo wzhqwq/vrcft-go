@@ -63,6 +63,8 @@ It does not import Wails, bind frontend methods, start goroutines, construct or 
 
 `Store.LoadOrCreate` uses strict, size-bounded JSON and preserves an existing invalid or unsupported document as diagnostic state. `Store.Save` serializes access, rereads the authoritative file inside its gate, validates caller revision and an unforgeable file token, treats semantic equality as a no-op, rejects revision exhaustion, and publishes only a fully owned `SaveResult` after durable replacement. The full-file SHA-256 and invalid-file backup streams poll their context before and after every 32 KiB read/write chunk, and replacement performs a final cancellation check after the authoritative reread and immediately before mutation; cancellation closes the source and removes partial temporary files without changing the authoritative document or installing a partial backup. Repair first atomically installs the complete invalid bytes as `.invalid.bak`; temporary write, sync, close, replacement, and cleanup failures leave the prior authoritative settings file intact.
 
+`Store.SaveProcessing` compares the loaded Processing snapshot with the latest authoritative Processing value, merges only the proposed Processing field, and preserves concurrent changes to unrelated settings.
+
 ## Public/internal interfaces
 
 `Environment`, `Paths`, `ResolvePaths`, `Settings`, `Candidate`, `DefaultCandidate`, `Normalize`, `ApplicationConfig`, `ValidationError`, `Store`, `NewStore`, `Loaded`, `DocumentToken`, `SaveResult`, and the stable conflict/validation/platform error categories form the package contract. File-operation seams, strict decoder helpers, normalized path keys, and replacement implementations remain package-internal.
@@ -97,7 +99,7 @@ Normal and race package gates cover strict decoding, exact first-run defaults, c
 
 ## Known gaps
 
-The non-frontend M7 settings prerequisite is implemented. Frontend settings forms, status presentation, generated Wails bindings, dependency installation, and release UX remain outside this package; settings saves intentionally require restart rather than hot-replacing the current Application.
+Other settings continue to use their restart-required save path. Processing-only persistence is available to the root API for immediate runtime application.
 
 ## Completion definition
 
