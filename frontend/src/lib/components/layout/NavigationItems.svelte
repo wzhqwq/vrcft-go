@@ -1,5 +1,5 @@
 <script module lang="ts">
-  export type PageId = 'overview' | 'plugins' | 'settings' | 'diagnostics';
+  export type PageId = 'overview' | 'plugins' | 'processing' | 'settings' | 'diagnostics';
 
   export interface NavigationItem {
     id: PageId;
@@ -8,7 +8,7 @@
 </script>
 
 <script lang="ts">
-  import {Activity, Blocks, LayoutDashboard, Settings2} from 'lucide-svelte';
+  import {Activity, Blocks, LayoutDashboard, Settings2, SlidersHorizontal} from 'lucide-svelte';
   import {Button} from '../ui/index.js';
 
   type Props = {
@@ -17,7 +17,7 @@
     onNavigate: (page: PageId) => void;
     class?: string;
   };
-  const icons = {overview: LayoutDashboard, plugins: Blocks, settings: Settings2, diagnostics: Activity};
+  const icons = {overview: LayoutDashboard, plugins: Blocks, processing: SlidersHorizontal, settings: Settings2, diagnostics: Activity};
   let {items, activePage, onNavigate, class: className = ''}: Props = $props();
 </script>
 

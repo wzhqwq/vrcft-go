@@ -3,6 +3,7 @@
   import {copy} from '../../../copy/index.svelte.js'
   import {ResponsiveGrid} from '../../components/layout/index.js'
   import {NumberField, SelectField, SwitchField} from '../../components/ui/index.js'
+  import BoundedNumberField from '../processing/BoundedNumberField.svelte'
   import type {ProcessingChannel} from '../../modules/settings/form.js'
 
   type ProcessingStage = 'calibration' | 'tuning' | 'filter' | 'dropout'
@@ -70,40 +71,40 @@
         <ResponsiveGrid>
           <div class="col-span-full"><SwitchField label={copy.text.enableCalibration} description={copy.text.enableCalibrationDescription} bind:checked={() => value.calibration.enabled, (next) => calibration('enabled', next)} /></div>
           {#if value.calibration.enabled}
-            <NumberField label={copy.text.neutral} description={copy.text.neutralDescription} value={value.calibration.neutral} step="any" oninput={(event) => calibration('neutral', event.currentTarget.valueAsNumber)} />
-            <NumberField label={copy.text.min} description={copy.text.minDescription} value={value.calibration.min} step="any" oninput={(event) => calibration('min', event.currentTarget.valueAsNumber)} />
-            <NumberField label={copy.text.max} description={copy.text.maxDescription} value={value.calibration.max} step="any" oninput={(event) => calibration('max', event.currentTarget.valueAsNumber)} />
-            <NumberField label={copy.text.calibrationGain} description={copy.text.calibrationGainDescription} value={value.calibration.gain} step="any" oninput={(event) => calibration('gain', event.currentTarget.valueAsNumber)} />
+            <NumberField label={copy.text.neutral} description={`${copy.text.neutralDescription} min ≤ neutral ≤ max`} value={value.calibration.neutral} step="any" oninput={(event) => calibration('neutral', event.currentTarget.valueAsNumber)} />
+            <NumberField label={copy.text.min} description={`${copy.text.minDescription} min ≤ neutral; min ≠ max`} value={value.calibration.min} step="any" oninput={(event) => calibration('min', event.currentTarget.valueAsNumber)} />
+            <NumberField label={copy.text.max} description={`${copy.text.maxDescription} max ≥ neutral; max ≠ min`} value={value.calibration.max} step="any" oninput={(event) => calibration('max', event.currentTarget.valueAsNumber)} />
+            <NumberField label={copy.text.calibrationGain} description={`${copy.text.calibrationGainDescription} > 0`} value={value.calibration.gain} step="any" oninput={(event) => calibration('gain', event.currentTarget.valueAsNumber)} />
             <div class="col-span-full"><SwitchField label={copy.text.invertCalibration} description={copy.text.invertCalibrationDescription} bind:checked={() => value.calibration.invert, (next) => calibration('invert', next)} /></div>
           {/if}
         </ResponsiveGrid>
       {:else if stage === 'tuning'}
         <ResponsiveGrid>
-          <NumberField label={copy.text.deadzone} description={copy.text.deadzoneDescription} value={value.tuning.deadzone} step="any" oninput={(event) => tuning('deadzone', event.currentTarget.valueAsNumber)} />
-          <NumberField label={copy.text.tuningGain} description={copy.text.tuningGainDescription} value={value.tuning.gain} step="any" oninput={(event) => tuning('gain', event.currentTarget.valueAsNumber)} />
-          <NumberField label={copy.text.exponent} description={copy.text.exponentDescription} value={value.tuning.exponent} step="any" oninput={(event) => tuning('exponent', event.currentTarget.valueAsNumber)} />
+          <BoundedNumberField label={copy.text.deadzone} value={value.tuning.deadzone} min={0} max={1} maxInclusive={false} onChange={next => tuning('deadzone', next)} />
+          <NumberField label={copy.text.tuningGain} description={`${copy.text.tuningGainDescription} > 0`} value={value.tuning.gain} step="any" oninput={(event) => tuning('gain', event.currentTarget.valueAsNumber)} />
+          <NumberField label={copy.text.exponent} description={`${copy.text.exponentDescription} > 0`} value={value.tuning.exponent} step="any" oninput={(event) => tuning('exponent', event.currentTarget.valueAsNumber)} />
           <div class="col-span-full"><SwitchField label={copy.text.enableClamp} description={copy.text.enableClampDescription} bind:checked={() => value.tuning.clampEnabled, (next) => tuning('clampEnabled', next)} /></div>
           {#if value.tuning.clampEnabled}
-            <NumberField label={copy.text.clampMin} value={value.tuning.clampMin} step="any" oninput={(event) => tuning('clampMin', event.currentTarget.valueAsNumber)} />
-            <NumberField label={copy.text.clampMax} value={value.tuning.clampMax} step="any" oninput={(event) => tuning('clampMax', event.currentTarget.valueAsNumber)} />
+            <NumberField label={copy.text.clampMin} description="min < max" value={value.tuning.clampMin} step="any" oninput={(event) => tuning('clampMin', event.currentTarget.valueAsNumber)} />
+            <NumberField label={copy.text.clampMax} description="max > min" value={value.tuning.clampMax} step="any" oninput={(event) => tuning('clampMax', event.currentTarget.valueAsNumber)} />
           {/if}
         </ResponsiveGrid>
       {:else if stage === 'filter'}
         <ResponsiveGrid>
           <SelectField label={copy.text.filterMode} description={copy.text.filterModeDescription} value={value.filter.mode} options={filterModes} onValueChange={(next) => filter('mode', next)} />
           {#if value.filter.mode === 'ema'}
-            <NumberField label={copy.text.emaAlpha} description={copy.text.emaAlphaDescription} value={value.filter.emaAlpha} step="any" oninput={(event) => filter('emaAlpha', event.currentTarget.valueAsNumber)} />
+            <BoundedNumberField label={copy.text.emaAlpha} value={value.filter.emaAlpha} min={0} max={1} minInclusive={false} onChange={next => filter('emaAlpha', next)} />
           {:else if value.filter.mode === 'one_euro'}
-            <NumberField label={copy.text.minCutoff} description={copy.text.minCutoffDescription} value={value.filter.minCutoff} step="any" oninput={(event) => filter('minCutoff', event.currentTarget.valueAsNumber)} />
-            <NumberField label={copy.text.filterBeta} description={copy.text.filterBetaDescription} value={value.filter.beta} step="any" oninput={(event) => filter('beta', event.currentTarget.valueAsNumber)} />
-            <NumberField label={copy.text.derivativeCutoff} description={copy.text.derivativeCutoffDescription} value={value.filter.derivativeCutoff} step="any" oninput={(event) => filter('derivativeCutoff', event.currentTarget.valueAsNumber)} />
+            <NumberField label={copy.text.minCutoff} description={`${copy.text.minCutoffDescription} > 0`} value={value.filter.minCutoff} step="any" oninput={(event) => filter('minCutoff', event.currentTarget.valueAsNumber)} />
+            <NumberField label={copy.text.filterBeta} description={`${copy.text.filterBetaDescription} ≥ 0`} value={value.filter.beta} min={0} step="any" oninput={(event) => filter('beta', event.currentTarget.valueAsNumber)} />
+            <NumberField label={copy.text.derivativeCutoff} description={`${copy.text.derivativeCutoffDescription} > 0`} value={value.filter.derivativeCutoff} step="any" oninput={(event) => filter('derivativeCutoff', event.currentTarget.valueAsNumber)} />
           {/if}
         </ResponsiveGrid>
       {:else}
         <ResponsiveGrid>
-          <NumberField label={copy.text.holdDuration} description={copy.text.holdDurationDescription} value={value.dropout.holdDurationMs} min={0} step={1} oninput={(event) => dropout('holdDurationMs', event.currentTarget.valueAsNumber)} />
-          <NumberField label={copy.text.decayDuration} description={copy.text.decayDurationDescription} value={value.dropout.decayDurationMs} min={0} step={1} oninput={(event) => dropout('decayDurationMs', event.currentTarget.valueAsNumber)} />
-          <NumberField label={copy.text.staleAfter} description={copy.text.staleAfterDescription} value={value.dropout.staleAfterMs} min={0} step={1} oninput={(event) => dropout('staleAfterMs', event.currentTarget.valueAsNumber)} />
+          <NumberField label={copy.text.holdDuration} description={`${copy.text.holdDurationDescription} ≥ 0 ms`} value={value.dropout.holdDurationMs} min={0} step={1} oninput={(event) => dropout('holdDurationMs', event.currentTarget.valueAsNumber)} />
+          <NumberField label={copy.text.decayDuration} description={`${copy.text.decayDurationDescription} ≥ 0 ms`} value={value.dropout.decayDurationMs} min={0} step={1} oninput={(event) => dropout('decayDurationMs', event.currentTarget.valueAsNumber)} />
+          <NumberField label={copy.text.staleAfter} description={`${copy.text.staleAfterDescription} > 0 ms`} value={value.dropout.staleAfterMs} min={1} step={1} oninput={(event) => dropout('staleAfterMs', event.currentTarget.valueAsNumber)} />
         </ResponsiveGrid>
       {/if}
     </BitsTabs.Content>

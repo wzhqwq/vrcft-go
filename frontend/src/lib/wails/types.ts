@@ -163,6 +163,47 @@ export interface ProcessingSettingsWire {
   mutualExclusion: (string[] | null)[] | null
 }
 
+export interface ProcessingWire {
+  revision: number
+  updatedAt: string
+  fileRevision: number
+  processing: ProcessingSettingsWire
+  problem?: ProblemWire | null
+}
+
+export interface ProcessingValidationWire {
+  revision: number
+  updatedAt: string
+  processing: ProcessingSettingsWire
+  problem?: ProblemWire | null
+}
+
+export interface ProcessingSaveWire extends ProcessingWire {
+  persisted: boolean
+  applied: boolean
+}
+
+export interface ProcessingSampleChannelWire {
+  channel: string
+  input: number
+  inputValid: boolean
+  applied: number
+  appliedValid: boolean
+  draft: number
+  draftValid: boolean
+}
+
+export interface ProcessingSampleWire {
+  token: number
+  generation: number
+  revision: number
+  atNs: number
+  warmup: boolean
+  channels: ProcessingSampleChannelWire[]
+}
+
+export interface ProcessingPreviewWire {token: number; problem?: ProblemWire | null}
+
 export interface ProcessingOverrideWire {
   name: string
   channel: ProcessingChannelWire

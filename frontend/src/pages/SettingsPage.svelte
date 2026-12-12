@@ -12,18 +12,15 @@
     StatusCard,
     UnsavedChangesBar,
   } from '../lib/patterns/index.js'
-  import ChannelOverridesEditor from '../lib/patterns/settings/ChannelOverridesEditor.svelte'
-  import MutualExclusionEditor from '../lib/patterns/settings/MutualExclusionEditor.svelte'
   import PathListField from '../lib/patterns/settings/PathListField.svelte'
   import {fieldTargets, type SettingsField} from '../lib/modules/settings/index.js'
   import type {SettingsModule} from '../lib/modules/settings/types.js'
 
-  type Section = 'general' | 'processing' | 'osc'
+  type Section = 'general' | 'osc'
   type Props = {settings: SettingsModule}
 
   let sections = $derived([
     {value: 'general', label: copy.text.general},
-    {value: 'processing', label: copy.text.processing},
     {value: 'osc', label: 'OSC'},
   ] satisfies Array<{value: Section; label: string}>)
   let targetModes = $derived([
@@ -86,6 +83,10 @@
     if (field === routedField) return
     routedField = field
     const target = fieldTargets[field]
+    if (target.section === 'processing') {
+      section = 'general'
+      return
+    }
     section = target.section
     void tick().then(() => document.getElementById(target.control)?.focus())
   })
@@ -128,6 +129,7 @@
           diagnosticCode={settings.state.problem.code} onCopyDiagnostic={copyText}
         />
       {/if}
+      {#if error('processing')}<p role="alert" class="text-danger">{error('processing')}</p>{/if}
 
       {#if settings.state.conflict}
         <section class="surface-card grid min-w-0 gap-3" aria-label={copy.text.settingsConflict}>
@@ -168,44 +170,6 @@
                 values={draft.plugins.devRoots}
                 error={error('plugins.devRoots')}
                 onChange={(values) => updateDraft((next) => { next.plugins.devRoots = values })}
-              />
-            </div>
-          </FormSection>
-        {:else if section === 'processing'}
-          <div id="processing-summary" tabindex="-1" role="group" aria-label={copy.text.processingProblems} class="focus-ring min-w-0">
-            {#if error('processing')}<p role="alert" class="text-danger">{error('processing')}</p>{/if}
-          </div>
-          <FormSection title={copy.text.processingProfiles} description={copy.text.processingProfilesDescription}>
-            <NumberField
-              id="active-stale-after"
-              label={copy.text.activeStale}
-              value={draft.processing.activeStaleAfterMs}
-              error={error('processing.activeStaleAfterMs')}
-              min={0}
-              step={1}
-              oninput={(event) => updateDraft((next) => { next.processing.activeStaleAfterMs = event.currentTarget.valueAsNumber })}
-              onblur={() => validate('processing.activeStaleAfterMs')}
-            />
-            <div onfocusout={(event) => validateOnLeave('processing', event)}>
-              <ChannelOverridesEditor
-                id="channel-overrides"
-                defaultId="default-channel"
-                defaultChannel={draft.processing.defaultChannel}
-                values={draft.processing.overrides}
-                error={error('processing.overrides')}
-                onDefaultChange={(value) => updateDraft((next) => { next.processing.defaultChannel = value })}
-                onChange={(values) => updateDraft((next) => { next.processing.overrides = values })}
-              />
-            </div>
-            {#if error('processing.defaultChannel')}<p class="text-sm text-danger" role="alert">{error('processing.defaultChannel')}</p>{/if}
-          </FormSection>
-          <FormSection title={copy.text.mutualExclusion} description={copy.text.mutualDescription}>
-            <div onfocusout={(event) => validateOnLeave('processing.mutualExclusion', event)}>
-              <MutualExclusionEditor
-                id="mutual-exclusion"
-                values={draft.processing.mutualExclusion}
-                error={error('processing.mutualExclusion')}
-                onChange={(values) => updateDraft((next) => { next.processing.mutualExclusion = values })}
               />
             </div>
           </FormSection>

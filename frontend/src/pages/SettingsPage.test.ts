@@ -108,16 +108,9 @@ describe('SettingsPage', () => {
     setLanguagePreference('zh-CN')
   })
 
-  it('routes the real aggregate processing backend field to a focusable summary', async () => {
-    const {port, settings} = await renderReady()
-    const checking = settings.validate()
-    port.validationPending[0]?.resolve(validation(7, candidate(), {
-      code: 'validation', field: 'processing', message: '处理配置范围无效。',
-    }))
-    await checking
-    await waitFor(() => expect(screen.getByRole('tab', {name: '处理'})).toHaveAttribute('aria-selected', 'true'))
-    await waitFor(() => expect(document.getElementById('processing-summary')).toHaveFocus())
-    expect(document.getElementById('processing-summary')).toHaveTextContent('处理配置范围无效。')
+  it('keeps Processing controls out of Settings', async () => {
+    await renderReady()
+    expect(screen.queryByRole('tab', {name: '处理'})).not.toBeInTheDocument()
   })
 
   it('disables Save for client errors and standalone validation, then recovers', async () => {
@@ -185,73 +178,12 @@ describe('SettingsPage', () => {
     expect(port.validations[0]?.avatar.oscRoot).toBe('C:\\New OSC')
     port.validationPending[0]?.resolve(validation(7, port.validations[0]!))
 
-    await fireEvent.click(screen.getByRole('tab', {name: '处理'}))
-    expect(within(document.getElementById('default-channel')!).getByRole('spinbutton', {name: '静止基准值'})).toHaveValue(0)
+    await fireEvent.click(screen.getByRole('tab', {name: 'OSC'}))
     await fireEvent.click(screen.getByRole('tab', {name: '常规'}))
     expect(screen.getByRole('textbox', {name: 'Avatar OSC 根目录'})).toHaveValue('C:\\New OSC')
     expect(screen.getByRole('region', {name: '未保存的更改'})).toHaveTextContent('有未保存的更改')
     expect((view.component as unknown as {canLeave(): boolean}).canLeave()).toBe(false)
     expect(settings.state.draft?.avatar.oscRoot).toBe('C:\\New OSC')
-  })
-
-  it('edits the active-channel stale timeout through the processing draft and validates its owning field', async () => {
-    const {port, settings} = await renderReady()
-    const validate = vi.spyOn(settings, 'validate')
-
-    await fireEvent.click(screen.getByRole('tab', {name: '处理'}))
-    const staleTimeout = screen.getByRole('spinbutton', {name: '活跃通道过期时长（毫秒）'})
-    await fireEvent.input(staleTimeout, {target: {value: '2500'}})
-    await fireEvent.blur(staleTimeout)
-
-    expect(settings.state.draft?.processing.activeStaleAfterMs).toBe(2500)
-    expect(validate).toHaveBeenCalledWith('processing.activeStaleAfterMs')
-    expect(port.validations.at(-1)?.processing.activeStaleAfterMs).toBe(2500)
-  })
-
-  it('edits default and custom processing through one selector with contextual icon actions', async () => {
-    const {settings} = await renderReady()
-    await fireEvent.click(screen.getByRole('tab', {name: '处理'}))
-
-    const selector = screen.getByRole('button', {name: '处理配置'})
-    expect(screen.getByRole('button', {name: '添加自定义处理'})).toBeVisible()
-    expect(screen.queryByRole('button', {name: '删除自定义处理'})).not.toBeInTheDocument()
-    expect(screen.queryByRole('textbox', {name: '覆盖通道名称'})).not.toBeInTheDocument()
-
-    await fireEvent.pointerDown(selector, {button: 0, ctrlKey: false})
-    const custom = screen.getByRole('option', {name: '自定义：eye.left_gaze_x'})
-    await fireEvent.pointerDown(custom, {button: 0, ctrlKey: false})
-    await fireEvent.pointerUp(custom, {button: 0, ctrlKey: false})
-
-    expect(screen.getByRole('button', {name: '删除自定义处理'})).toBeVisible()
-    await fireEvent.click(screen.getByRole('button', {name: '编辑覆盖通道'}))
-    const channelDialog = screen.getByRole('dialog', {name: '选择覆盖通道'})
-    await fireEvent.input(within(channelDialog).getByRole('searchbox', {name: '搜索通道'}), {target: {value: 'jaw open'}})
-    await fireEvent.click(within(channelDialog).getByRole('button', {name: 'Jaw Open'}))
-    expect(settings.state.draft?.processing.overrides[0]?.name).toBe('expression:JawOpen')
-
-    await fireEvent.click(screen.getByRole('button', {name: '删除自定义处理'}))
-    expect(settings.state.draft?.processing.overrides).toEqual([])
-    expect(screen.queryByRole('button', {name: '删除自定义处理'})).not.toBeInTheDocument()
-
-    await fireEvent.click(screen.getByRole('button', {name: '添加自定义处理'}))
-    expect(settings.state.draft?.processing.overrides).toHaveLength(1)
-    expect(settings.state.draft?.processing.overrides[0]?.channel).toEqual(settings.state.draft?.processing.defaultChannel)
-    expect(screen.getByRole('button', {name: '编辑覆盖通道'})).toBeVisible()
-    expect(screen.queryByRole('searchbox', {name: '搜索通道'})).not.toBeInTheDocument()
-  })
-
-  it('renders, routes, and focuses an active stale timeout field Problem independently of default channel settings', async () => {
-    const {port, settings} = await renderReady()
-    const checking = settings.validate('processing.activeStaleAfterMs')
-    port.validationPending[0]?.resolve(validation(7, candidate(), {
-      code: 'validation', message: '活跃通道过期时长无效。', field: 'processing.activeStaleAfterMs',
-    }))
-    await checking
-
-    await waitFor(() => expect(screen.getByRole('tab', {name: '处理'})).toHaveAttribute('aria-selected', 'true'))
-    await waitFor(() => expect(screen.getByRole('spinbutton', {name: '活跃通道过期时长（毫秒）'})).toHaveFocus())
-    expect(screen.getByText('活跃通道过期时长无效。')).toBeVisible()
-    expect(document.getElementById('default-channel')).not.toHaveFocus()
   })
 
   it('validates repeated editor fields when focus leaves their owning group', async () => {

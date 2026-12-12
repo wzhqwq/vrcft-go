@@ -2,6 +2,12 @@ import type {
   DiagnosticsWire,
   PluginListWire,
   PluginMutationWire,
+  ProcessingSaveWire,
+  ProcessingPreviewWire,
+  ProcessingSampleWire,
+  ProcessingSettingsWire,
+  ProcessingValidationWire,
+  ProcessingWire,
   RuntimeWire,
   SettingsCandidate,
   SettingsSaveWire,
@@ -31,10 +37,21 @@ export interface SettingsPort {
   onChanged(listener: (value: unknown) => void): Stop
 }
 
+export interface ProcessingPort {
+  get(): Promise<ProcessingWire>
+  validate(candidate: ProcessingSettingsWire): Promise<ProcessingValidationWire>
+  save(expected: ProcessingSettingsWire, proposed: ProcessingSettingsWire): Promise<ProcessingSaveWire>
+  startPreview?(channels: string[], draft: ProcessingSettingsWire | null): Promise<ProcessingPreviewWire>
+  updatePreview?(token: number, draft: ProcessingSettingsWire): Promise<ProcessingPreviewWire>
+  stopPreview?(token: number): Promise<ProcessingPreviewWire>
+  onSample?(listener: (value: ProcessingSampleWire) => void): Stop
+}
+
 export interface WailsPorts {
   runtime: RuntimePort
   plugins: PluginsPort
   settings: SettingsPort
+  processing?: ProcessingPort
 }
 
 export interface MockPortEvents {

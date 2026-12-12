@@ -4,8 +4,19 @@ export const copy = {
   navigation: {
     overview: '概览',
     plugins: '插件',
+    processing: '处理',
     settings: '设置',
     diagnostics: '诊断',
+  },
+  processingWorkbench: {
+    description: '调整追踪通道并查看当前应用的数据。', dataProcessing: '数据处理', dataOverview: '数据概览',
+    unsavedPreview: '预览使用未保存的更改；实际输出仍使用上次保存的设置。',
+    selectChannels: '选择编辑通道', mixedValues: '所选通道的数值不同；需明确应用才会覆盖。',
+    applyProfile: '将配置应用到所选通道', clearOverrides: '清除所选覆盖', livePreview: '实时预览', previewChannel: '预览通道',
+    previewUnavailable: '实时预览不可用。', overviewUnavailable: '实时通道数据不可用。',
+    invalidDraftPreview: '草稿无效：修正数值后才能继续预览。', live: '实时', stale: '输入已过期', warmup: '滤波器正在预热。',
+    input: '输入', draftResult: '草稿结果', appliedResult: '当前应用结果', sharedAxis: '共用数值轴',
+    saveApply: '保存并应用', saveLeave: '保存并离开', discardLeave: '放弃并离开', stay: '继续编辑', leaveTitle: '离开处理页面？',
   },
   overview: {
     avatarDrive: '角色驱动状态',

@@ -6,6 +6,16 @@ export interface ChannelOption {
   category: string
 }
 
+export type ChannelSide = 'left' | 'right' | 'unpaired'
+export type ChannelAxis = 'x' | 'y' | null
+export type ChannelFamily = 'gaze' | 'openness' | 'pupil' | 'eye' | 'brow' | 'cheek' | 'mouth' | 'neck' | 'nose' | 'jaw' | 'tongue' | 'other'
+export interface ChannelMeta extends ChannelOption {
+  side: ChannelSide
+  axis: ChannelAxis
+  family: ChannelFamily
+  pairKey: string
+}
+
 const eyeChannels = [
   ['eye.left_gaze_x', 'Left Gaze X'],
   ['eye.left_gaze_y', 'Left Gaze Y'],
@@ -57,6 +67,39 @@ export const channels: readonly ChannelOption[] = [
   ...eyeChannels.map(([id, label]) => ({id, label, category: '眼动'})),
   ...expressionNames.map((name) => ({id: `expression:${name}`, label: readableName(name), category: expressionCategory(name)})),
 ]
+
+function describe(channel: ChannelOption): ChannelMeta {
+  const {id, label, category} = channel
+  const eye = id.startsWith('eye.')
+  const name = eye ? id.slice(4) : id.replace('expression:', '')
+  const side: ChannelSide = /(^|[._])left([._]|$)/i.test(name) || /Left/.test(name) ? 'left'
+    : /(^|[._])right([._]|$)/i.test(name) || /Right/.test(name) ? 'right' : 'unpaired'
+  const axis: ChannelAxis = /(?:_x|X)$/.test(name) ? 'x' : /(?:_y|Y)$/.test(name) ? 'y' : null
+  const family: ChannelFamily = eye ? name.includes('gaze') ? 'gaze' : name.includes('openness') ? 'openness' : 'pupil'
+    : name.startsWith('Eye') ? 'eye' : name.startsWith('Brow') ? 'brow'
+      : name.startsWith('Cheek') ? 'cheek' : name.startsWith('Mouth') || name.startsWith('Lip') ? 'mouth'
+        : name.startsWith('Neck') ? 'neck' : name.startsWith('Nose') || name.startsWith('Nasal') ? 'nose'
+          : name.startsWith('Jaw') ? 'jaw' : name.startsWith('Tongue') ? 'tongue' : 'other'
+  const pairKey = name.replace(/left|right/ig, '').replace(/(?:_x|_y|X|Y)$/, '')
+  return {id, label, category, side, axis, family, pairKey}
+}
+
+export const channelCatalog: readonly ChannelMeta[] = channels.map(describe)
+const catalogById = new Map(channelCatalog.map(channel => [channel.id, channel]))
+
+export function channelMeta(id: string): ChannelMeta | undefined {
+  return catalogById.get(id)
+}
+
+export function pairedChannels(id: string, dimension: 'side' | 'axis'): string[] {
+  const current = channelMeta(id)
+  if (!current) return []
+  if (dimension === 'side' && current.side === 'unpaired') return [id]
+  if (dimension === 'axis' && !current.axis) return [id]
+  return channelCatalog.filter(channel => channel.family === current.family && channel.pairKey === current.pairKey
+    && (dimension === 'side' ? channel.axis === current.axis && channel.side !== 'unpaired'
+      : channel.side === current.side && channel.axis !== null)).map(channel => channel.id)
+}
 
 const labels = new Map(channels.map((channel) => [channel.id, channel.label]))
 

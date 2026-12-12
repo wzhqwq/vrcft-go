@@ -1,14 +1,15 @@
 import {EventsOn} from '../../../wailsjs/runtime/runtime'
 import {List, SetEnabled} from '../../../wailsjs/go/main/PluginsAPI'
 import {GetStatus, GetDiagnostics, ReportFrontendError} from '../../../wailsjs/go/main/RuntimeAPI'
-import {Get, Save, Validate} from '../../../wailsjs/go/main/SettingsAPI'
+import {Get, Save, Validate, GetProcessing, ValidateProcessing, SaveProcessing, StartProcessingPreview, UpdateProcessingPreview, StopProcessingPreview} from '../../../wailsjs/go/main/SettingsAPI'
 
 import {createListenerPort, type WailsPorts} from './ports'
-import type {DiagnosticsWire, PluginListWire, PluginMutationWire, RuntimeWire, SettingsCandidate, SettingsSaveWire, SettingsValidationWire, SettingsWire} from './types'
+import type {DiagnosticsWire, PluginListWire, PluginMutationWire, ProcessingPreviewWire, ProcessingSampleWire, ProcessingSaveWire, ProcessingSettingsWire, ProcessingValidationWire, ProcessingWire, RuntimeWire, SettingsCandidate, SettingsSaveWire, SettingsValidationWire, SettingsWire} from './types'
 
 const runtimeChanged = createListenerPort<unknown>((emit) => subscribe('vrcft:v1:runtime-status', emit))
 const pluginsChanged = createListenerPort<unknown>((emit) => subscribe('vrcft:v1:plugins-changed', emit))
 const settingsChanged = createListenerPort<unknown>((emit) => subscribe('vrcft:v1:settings-changed', emit))
+const processingSamples = createListenerPort<ProcessingSampleWire>((emit) => subscribe('vrcft:v1:processing-sample', emit))
 
 export function productionPorts(): WailsPorts {
   return {
@@ -46,6 +47,15 @@ export function productionPorts(): WailsPorts {
       onChanged(listener) {
         return settingsChanged.onChanged(listener)
       },
+    },
+    processing: {
+      get() { return GetProcessing() as Promise<ProcessingWire> },
+      validate(value) { return ValidateProcessing(value as Parameters<typeof ValidateProcessing>[0]) as Promise<ProcessingValidationWire> },
+      save(expected, proposed) { return SaveProcessing(expected as Parameters<typeof SaveProcessing>[0], proposed as Parameters<typeof SaveProcessing>[1]) as Promise<ProcessingSaveWire> },
+      startPreview(channels, draft) { return StartProcessingPreview(channels, draft as Parameters<typeof StartProcessingPreview>[1]) as Promise<ProcessingPreviewWire> },
+      updatePreview(token, draft) { return UpdateProcessingPreview(token, draft as Parameters<typeof UpdateProcessingPreview>[1]) as Promise<ProcessingPreviewWire> },
+      stopPreview(token) { return StopProcessingPreview(token) as Promise<ProcessingPreviewWire> },
+      onSample(listener) { return processingSamples.onChanged(listener) },
     },
   }
 }

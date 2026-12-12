@@ -106,9 +106,9 @@ test('keeps a dirty settings draft on conflict and offers confirmed reload', asy
 });
 
 test('keeps raw diagnostics input out of the page and copied summary', async ({page}) => {
-  await page.getByRole('button', {name: '诊断'}).click();
+  await page.getByRole('button', {name: '诊断', exact: true}).click();
   await expect(page.getByRole('heading', {name: '诊断', exact: true})).toBeVisible();
-  await expect(page.getByLabel('Runtime')).toContainText('修订 1');
+  await expect(page.getByRole('heading', {name: 'Runtime', exact: true}).locator('../..')).toContainText('修订 1');
   await expect(page.getByText('192.168.1.10:9000')).toBeVisible();
   const pageBody = page.locator('body');
   for (const marker of ['RAW_CONFIG_PATH_DO_NOT_LEAK', 'RAW_PLAN_ERROR_DO_NOT_LEAK', 'RAW_PRIVATE_VALUE_DO_NOT_LEAK']) {
@@ -138,7 +138,8 @@ test('retains detailed startup diagnostics when runtime status decoding fails', 
   await expect(page.getByRole('heading', {name: '启动错误'})).toBeVisible();
   await expect(page.getByRole('region', {name: '最近日志内容'})).toContainText('address already in use');
   await expect(page.locator('body')).not.toContainText('PRIVATE_CREDENTIAL');
-  await expect(page.getByRole('article', {name: 'Runtime', exact: true})).toContainText('解析');
+  await page.getByRole('button', {name: '查看 Runtime 报错'}).click();
+  await expect(page.locator('#module-problem')).toContainText('解析');
   await page.getByRole('button', {name: '复制诊断信息'}).click();
   const copied = () => page.evaluate(() => (window as unknown as {__vrcftAcceptance: {copiedText: string}}).__vrcftAcceptance.copiedText);
   await expect.poll(copied).toContain('startup-42');
@@ -146,13 +147,13 @@ test('retains detailed startup diagnostics when runtime status decoding fails', 
   await expect.poll(copied).not.toContain('PRIVATE_CREDENTIAL');
 });
 
-test('moves internal settings tabs with the keyboard', async ({page}) => {
-  await page.getByRole('button', {name: '设置', exact: true}).click();
-  const general = page.getByRole('tab', {name: '常规'});
-  await general.focus();
+test('moves internal Processing tabs with the keyboard', async ({page}) => {
+  await page.getByRole('button', {name: '处理', exact: true}).click();
+  const dataProcessing = page.getByRole('tab', {name: '数据处理'});
+  await dataProcessing.focus();
   await page.keyboard.press('ArrowRight');
-  await expect(page.getByRole('tab', {name: '处理'})).toHaveAttribute('aria-selected', 'true');
-  await expect(page.getByRole('heading', {name: '默认通道处理'})).toBeVisible();
+  await expect(page.getByRole('tab', {name: '互斥组'})).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('heading', {name: '互斥组', exact: true})).toBeVisible();
 });
 
 test('refreshes exactly the module that owns each Wails event', async ({page}) => {

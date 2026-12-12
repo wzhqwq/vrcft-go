@@ -19,6 +19,7 @@ export async function installWailsMocks(page: Page): Promise<void> {
     const pendingPluginMutations = new Map<string, (value: unknown) => void>();
     let holdPluginID: string | null = null;
     let nextSaveConflict = false;
+    let nextProcessingToken = 1;
     let copiedText = '';
 
     const channel = {
@@ -128,6 +129,28 @@ export async function installWailsMocks(page: Page): Promise<void> {
         },
         SettingsAPI: {
           Get: async () => { calls.push(['SettingsAPI.Get']); return clone(state.settings); },
+          GetProcessing: async () => ({revision: state.settings.revision, updatedAt: state.settings.updatedAt, fileRevision: state.settings.fileRevision, processing: clone(state.settings.settings.processing)}),
+          ValidateProcessing: async (value: unknown) => ({revision: state.settings.revision, updatedAt: state.settings.updatedAt, processing: clone(value)}),
+          SaveProcessing: async (_expected: unknown, proposed: typeof state.settings.settings.processing) => {
+            calls.push(['SettingsAPI.SaveProcessing', clone(_expected), clone(proposed)]);
+            state.settings.revision += 1;
+            state.settings.fileRevision += 1;
+            state.settings.settings.processing = clone(proposed);
+            return {revision: state.settings.revision, updatedAt: state.settings.updatedAt, fileRevision: state.settings.fileRevision, processing: clone(proposed), persisted: true, applied: true};
+          },
+          StartProcessingPreview: async (channels: string[], draft: unknown) => {
+            const token = nextProcessingToken++;
+            calls.push(['SettingsAPI.StartProcessingPreview', channels, draft]);
+            window.setTimeout(() => emit('vrcft:v1:processing-sample', {token, generation: 1, revision: state.settings.revision, atNs: 1, warmup: false, channels: [
+              {channel: 'eye.left_gaze_x', input: 0.25, inputValid: true, draft: 0.25, draftValid: true, applied: 0.25, appliedValid: true},
+              {channel: 'eye.left_gaze_y', input: -0.5, inputValid: true, draft: -0.5, draftValid: true, applied: -0.5, appliedValid: true},
+              {channel: 'eye.right_openness', input: 0.8, inputValid: true, draft: 0.8, draftValid: true, applied: 0.8, appliedValid: true},
+              {channel: 'expression:JawOpen', input: 0.3, inputValid: true, draft: 0.3, draftValid: true, applied: 0.3, appliedValid: true},
+            ]}), 0);
+            return {token};
+          },
+          UpdateProcessingPreview: async (token: number, draft: unknown) => { calls.push(['SettingsAPI.UpdateProcessingPreview', token, draft]); return {token}; },
+          StopProcessingPreview: async (token: number) => { calls.push(['SettingsAPI.StopProcessingPreview', token]); return {token}; },
           Validate: async (candidate: unknown) => {
             calls.push(['SettingsAPI.Validate', clone(candidate)]);
             return {revision: state.settings.revision, updatedAt: state.settings.updatedAt, settings: clone(candidate)};

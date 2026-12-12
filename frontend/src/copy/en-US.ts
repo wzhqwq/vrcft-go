@@ -1,7 +1,17 @@
 import {localTime} from '../lib/presentation/time.js'
 
 export const copy = {
-  navigation: {overview: 'Overview', plugins: 'Plugins', settings: 'Settings', diagnostics: 'Diagnostics'},
+  navigation: {overview: 'Overview', plugins: 'Plugins', processing: 'Processing', settings: 'Settings', diagnostics: 'Diagnostics'},
+  processingWorkbench: {
+    description: 'Tune tracking channels and inspect the currently applied data.', dataProcessing: 'Data processing', dataOverview: 'Data overview',
+    unsavedPreview: 'Preview uses unsaved changes; actual output still uses the last saved settings.',
+    selectChannels: 'Select channels to edit', mixedValues: 'Selected channels have mixed values. Apply explicitly to replace them.',
+    applyProfile: 'Apply profile to selected channels', clearOverrides: 'Clear selected overrides', livePreview: 'Live preview', previewChannel: 'Preview channel',
+    previewUnavailable: 'Live preview is unavailable.', overviewUnavailable: 'Live channel data is unavailable.',
+    invalidDraftPreview: 'Invalid draft: preview is paused until the values are corrected.', live: 'Live', stale: 'Stale input', warmup: 'Filters are warming up.',
+    input: 'Input', draftResult: 'Draft result', appliedResult: 'Currently applied result', sharedAxis: 'Shared value axis',
+    saveApply: 'Save and apply', saveLeave: 'Save and leave', discardLeave: 'Discard and leave', stay: 'Continue editing', leaveTitle: 'Leave Processing?',
+  },
   overview: {
     avatarDrive: 'Avatar drive status', pluginInput: 'Plugin input', oscOutput: 'OSC output',
     parameterList: 'View parameters', allPlugins: 'View all plugins', toSettings: 'Go to Settings', stale: 'Data may be outdated',
