@@ -23,5 +23,7 @@
   <nav class="min-w-0 overflow-x-auto border-b border-border bg-surface" aria-label={copy.text.mainNavigation}>
     <NavigationItems items={navigation} {activePage} {onNavigate} />
   </nav>
-  <div class="min-h-0 min-w-0 overflow-y-auto p-3">{@render content()}</div>
+  {#key activePage}
+    <div class="h-full min-h-0 min-w-0 overflow-y-auto p-3 [scrollbar-gutter:stable]">{@render content()}</div>
+  {/key}
 </div>

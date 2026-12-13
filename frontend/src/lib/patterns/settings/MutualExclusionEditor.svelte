@@ -6,13 +6,14 @@
   import {createRowKeys} from './row-keys.js'
 
   type Props = {
+    overrides?: string[];
     values: readonly (readonly string[])[];
     id?: string;
     error?: string;
     onChange: (values: string[][]) => void;
   }
 
-  let {values, id = 'mutual-exclusion', error, onChange}: Props = $props()
+  let {values, overrides, id = 'mutual-exclusion', error, onChange}: Props = $props()
   const rowKeys = createRowKeys()
 
   function clone(values: readonly (readonly string[])[]): string[][] {
@@ -62,7 +63,7 @@
         </IconButton>
       </div>
 
-      <ChannelSelectorDialog
+      <ChannelSelectorDialog {overrides}
         id={`${id}-${rowKeys.at(index)}-selector`}
         selected={group}
         triggerLabel={copy.format.editGroupChannels(index)}

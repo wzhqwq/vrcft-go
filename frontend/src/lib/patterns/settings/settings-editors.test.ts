@@ -57,10 +57,10 @@ describe('settings repeated editors', () => {
     expect(frozen).toEqual(channel)
   })
 
-  it('uses vertical tabs to show one processing stage at a time', async () => {
+  it('uses horizontal tabs to show one processing stage at a time', async () => {
     render(ProcessingChannelFields, {props: {value: channel, onChange: () => {}}})
 
-    expect(screen.getByRole('tablist')).toHaveAttribute('aria-orientation', 'vertical')
+    expect(screen.getByRole('tablist')).toHaveAttribute('aria-orientation', 'horizontal')
     expect(screen.getByRole('tab', {name: '输入校准'})).toHaveAttribute('aria-selected', 'true')
     expect(screen.getByRole('spinbutton', {name: '静止基准值'})).toBeVisible()
     expect(screen.queryByRole('spinbutton', {name: '忽略微小输入'})).not.toBeInTheDocument()

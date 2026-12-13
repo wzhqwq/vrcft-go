@@ -11,6 +11,7 @@
   import {Tabs as BitsTabs} from 'bits-ui';
 
   type Props = {
+    fill?: boolean;
     items: TabItem<T>[];
     value?: T;
     content?: Snippet<[T]>;
@@ -18,6 +19,7 @@
   };
 
   let {
+    fill = false,
     items,
     value = $bindable<T | undefined>(items.find((item) => !item.disabled)?.value),
     content,
@@ -27,7 +29,7 @@
 </script>
 
 {#if selectedValue}
-  <BitsTabs.Root bind:value activationMode="automatic" class="min-w-0">
+  <BitsTabs.Root bind:value activationMode="automatic" class={fill ? "grid min-h-0 min-w-0 flex-1 grid-rows-[auto_minmax(0,1fr)]" : "min-w-0"}>
     <BitsTabs.List class="flex min-w-0 gap-1 overflow-x-auto rounded-lg border border-border bg-surface p-1">
       {#each items as item (item.value)}
         <BitsTabs.Trigger
@@ -39,7 +41,7 @@
         </BitsTabs.Trigger>
       {/each}
     </BitsTabs.List>
-    <BitsTabs.Content value={selectedValue} class="min-w-0 pt-3">
+    <BitsTabs.Content value={selectedValue} class={fill ? "min-h-0 min-w-0 overflow-y-auto pt-3 [scrollbar-gutter:stable]" : "min-w-0 pt-3"}>
       {#if content}
         {@render content(selectedValue)}
       {:else if children}

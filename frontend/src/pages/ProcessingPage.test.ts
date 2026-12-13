@@ -37,7 +37,7 @@ describe('Processing page', () => {
     expect(screen.getByRole('spinbutton', {name: /Active channel timeout \(ms\)/})).toHaveValue(2000)
   })
 
-  it('applies one profile to selected channels only after explicit action', async () => {
+  it('applies one profile to selected channels on edit and restores defaults', async () => {
     setLanguagePreference('en-US')
     const processing = module()
     await processing.start()
@@ -47,7 +47,10 @@ describe('Processing page', () => {
     await fireEvent.click(screen.getByRole('button', {name: 'Right Openness'}))
     await fireEvent.click(screen.getByRole('button', {name: 'Done'}))
     expect(processing.state.draft?.overrides).toEqual([])
-    await fireEvent.click(screen.getByRole('button', {name: 'Apply profile to selected channels'}))
+    await fireEvent.click(screen.getByRole('switch', {name: 'Enable input calibration'}))
     await waitFor(() => expect(processing.state.draft?.overrides.map(item => item.name)).toEqual(['eye.left_openness', 'eye.right_openness']))
+    expect(screen.getByRole('button', {name: 'Restore defaults'})).toBeVisible()
+    await fireEvent.click(screen.getByRole('button', {name: 'Restore defaults'}))
+    expect(processing.state.draft?.overrides).toEqual([])
   })
 })
