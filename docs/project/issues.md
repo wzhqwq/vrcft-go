@@ -155,9 +155,42 @@ Copy the entire entry and replace the angle-bracket placeholders. Use `COM` inst
 - History:
   - 2026-09-28: Recorded the telemetry deliberately deferred after the first Pico 4 Pro capture; the observed `ToungeOut` spelling is handled separately as a direct alias.
 
+### DEV-0007 · Automatic eye routing retains an expired source during a device switch
+
+- Status: open
+- Discovered: 2026-12-15
+- Updated: 2026-12-15
+- Owner: Unassigned
+- Affected scope: Automatic tracking source selection and plugin device availability
+- Source/links: `internal/tracking/routing.go`, `internal/application/coordinator.go`, `docs/project/packages/internal-tracking.md`
+- Description: With both plugins enabled in one generation, let PICO Connect publish valid eyes, then let its eye fields expire while the plugin remains active. Submit valid Steam Link eyes. Automatic selection retains PICO Connect because it still advertises the eye capability. The alternate input does not reach the avatar. The current tracking contract explicitly bases availability on capability.
+- Next action: Test a live handoff with both plugins enabled. Determine how device disconnects should affect automatic routing while preserving manual selection and tolerance for brief gaps.
+- End date: —
+- Resolution/closure reason: —
+- Verification evidence: A temporary two-source replay retained an empty PICO eye mask. Processing held the previous 0.75 through 600 ms after the last valid sample and decayed to zero by 900 ms. Removing PICO selected the cached Steam Link value of 0.525.
+- History:
+  - 2026-12-15: Reproduced the handoff behavior independently of the sustained partial-closure report in COM-0001.
+
 ## Active Issues: Open-Source Community
 
-No entries yet. Add new `COM` entries here.
+### COM-0001 · PICO Connect eyelid output stays near ordinary open during partial closure
+
+- Status: unconfirmed
+- Discovered: 2026-12-15
+- Updated: 2026-12-16
+- Owner: Unassigned
+- Affected scope: PICO Connect protocol 2, left and right eyelid mapping
+- Source/links: Direct headset test report, `internal/picoconnect/mapping.go`
+- Description: The user reported that partial closure producing roughly 0.50–0.75 on Steam Link stays near 0.75 on PICO Connect. Matching the ordinary-open scale alone did not restore this range.
+- Next action: If the plateau recurs, check the selected eye source and recent device switches before restarting. Compare live Blink and processed openness with the avatar's outgoing eyelid values in the same session.
+- End date: —
+- Resolution/closure reason: —
+- Verification evidence: A temporary loopback check confirmed that full closure changes Blink on both sides. Replaying equivalent protocol 2 and Steam Link inputs through decoding, IPC framing, merge, EMA (0.6), evaluation and UDP OSC produced identical left and right Float outputs across adapters. The synthetic steps from 0.75 to 0.50 settled within 0.001 of their targets. This checks the current code with reconstructed inputs, without observing a live avatar session.
+- History:
+  - 2026-12-15: Recorded the plateau after the previous range adjustment.
+  - 2026-12-15: Compared two degrees of squint and replayed 250 ms summaries through both adapters. The reported sustained plateau remains unconfirmed. Tracked the distinct source handoff behavior in DEV-0007.
+  - 2026-12-15: Tested live protocol 2 input with only the local PICO plugin, the application backend and two temporary Float bindings. Squint rose before Blink during partial closure. The OSC receiver observed intermediate eyelid values during the hold. Each received value matched a publication in the preceding 100 ms. This run did not exercise VRChat or the user's avatar.
+  - 2026-12-16: The user opened the desktop app and reported that eyelid values no longer stayed at 0.75 during a manual retest. The mapping was unchanged during the investigation. The original trigger remains unknown.
 
 ## Periodic Review and Archiving
 
