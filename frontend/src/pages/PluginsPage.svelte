@@ -1,7 +1,8 @@
 <script lang="ts">
   import {copy} from '../copy/index.svelte.js'
   import {copyText} from '../lib/presentation/clipboard.js'
-  import {Button, TextField} from '../lib/components/ui/index.js'
+  import {Button, Dialog, TextField} from '../lib/components/ui/index.js'
+  import type {PackagePreviewWire} from '../lib/wails/types.js'
   import {Inline, PageHeader, ResponsiveGrid, Stack} from '../lib/components/layout/index.js'
   import {PluginCard, EmptyState, ProblemBanner, StatusCard} from '../lib/patterns/index.js'
   import type {PluginFilter, PluginsModule} from '../lib/modules/plugins/types.js'
@@ -16,6 +17,53 @@
   ])
 
   let {plugins}: Props = $props()
+  let preview = $state<PackagePreviewWire>({})
+  let open = $state(false)
+  let busy = $state(false)
+  let reuse = $state(false)
+  let notice = $state('')
+  let failed = $state(false)
+
+  async function selectZip() {
+    if (busy || !plugins.previewPackage) return
+    busy = true
+    notice = ''
+    failed = false
+    reuse = false
+    try {
+      preview = await plugins.previewPackage()
+      if (preview.issue) {
+        const labels = copy.pluginCard
+        failed = true
+        notice = preview.issue === 'restricted' ? labels.restricted : preview.issue === 'conflict' ? labels.duplicate :
+          preview.issue === 'invalid' ? labels.invalidZip : labels.failed
+      }
+      open = Boolean(preview.token)
+    } catch {
+      failed = true
+      notice = copy.pluginCard.failed
+    } finally {
+      busy = false
+    }
+  }
+
+  async function changePackage(remove?: {id: string; token: string}) {
+    if (busy) return
+    busy = true
+    open = false
+    notice = ''
+    try {
+      const ok = remove ? await plugins.uninstallPackage?.(remove.id, remove.token)
+        : preview.token && await plugins.installPackage?.(preview.token, reuse)
+      failed = !ok
+      notice = !ok ? copy.pluginCard.failed : remove ? copy.pluginCard.removed : copy.pluginCard.installed
+    } catch {
+      failed = true
+      notice = copy.pluginCard.failed
+    } finally {
+      busy = false
+    }
+  }
 
   function selectFilter(filter: PluginFilter) {
     if (plugins.state.query.filter !== filter) plugins.setFilter(filter)
@@ -23,7 +71,27 @@
 </script>
 
 <main class="page-grid min-w-0" aria-label={copy.navigation.plugins}>
-  <PageHeader title={copy.navigation.plugins} description={copy.text.pluginsDescription} />
+  <PageHeader title={copy.navigation.plugins} description={copy.text.pluginsDescription}>
+    {#snippet actions()}
+      {#if plugins.previewPackage}
+        <Button label={copy.pluginCard.importZip} loading={busy} disabled={!plugins.state.snapshot} onclick={selectZip} />
+      {/if}
+    {/snippet}
+  </PageHeader>
+  {#if notice}<p class={failed ? 'text-warning' : 'text-accent'} role="status">{notice}</p>{/if}
+  <Dialog bind:open showTrigger={false} triggerLabel={copy.pluginCard.importZip} title={copy.pluginCard.installTitle} description={copy.pluginCard.nativeOnly}>
+    <div class="grid min-w-0 gap-2 break-all rounded-lg border border-border bg-surface-raised p-3">
+      <strong>{preview.name} · {preview.version}</strong>
+      <span>{preview.id} · {preview.capabilities?.join(' / ')}</span>
+      <span class="text-sm">{copy.pluginCard.publisher} · {preview.publisher || '—'}</span>
+      <code class="text-xs text-text-muted">SHA-256 · {preview.digest}</code>
+    </div>
+    <div class="grid gap-1">
+      <label class="flex items-center gap-2"><input type="checkbox" bind:checked={reuse} />{copy.pluginCard.reuse}</label>
+      <p class="text-sm text-text-muted">{copy.pluginCard.resetNote}</p>
+    </div>
+    <Button label={copy.pluginCard.install} disabled={busy || !preview.token} onclick={() => changePackage()} />
+  </Dialog>
 
   {#if plugins.state.status === 'loading'}
     <StatusCard title={copy.text.pluginList} label={copy.state.loading} tone="neutral" loading loadingLabel={copy.text.readPluginList} />
@@ -79,6 +147,7 @@
               <PluginCard {...plugin} loading={plugins.state.pendingIds.has(plugin.id)}
                 error={plugin.lastError} problem={plugins.state.problems.get(plugin.id)}
                 onAccess={(token, allow) => { void plugins.setNativeAccess(plugin.id, token, allow) }}
+                onRemove={(token) => { void changePackage({id: plugin.id, token}) }}
                 onCommand={({pluginId, enabled}) => { void plugins.setEnabled(pluginId, enabled) }}
                 onCopyDiagnostic={copyText} />
             {/each}

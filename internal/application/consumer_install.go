@@ -28,17 +28,7 @@ func (installer *planInstaller) reconcileConsumers(ctx context.Context, plan pla
 	}
 	installer.trackingGeneration = generation
 	for _, plugin := range plugins {
-		var subscription pluginapi.Subscription
-		if usablePlan(plan) {
-			if required, ok := plan.SubscriptionFor(plugin.Capabilities); ok {
-				subscription = required
-				subscription.Generation = generation
-			}
-		}
-		if consumers != nil {
-			requested := consumers.subscription(generation, plugin.Capabilities)
-			subscription = unionPluginSubscription(subscription, requested)
-		}
+		subscription := currentSubscription(plan, consumers, generation, plugin.Capabilities)
 		if !plugin.Enabled || subscription.Capabilities == 0 {
 			if err := installer.control(ctx, func(controlCtx context.Context) error {
 				return installer.plugins.SetActive(controlCtx, plugin.ID, false)
@@ -61,6 +51,42 @@ func (installer *planInstaller) reconcileConsumers(ctx context.Context, plan pla
 		}
 	}
 	return nil
+}
+
+// Newly enabled plugins join the existing tracking generation. Other sessions
+// keep their current subscriptions and continue delivering frames.
+func (installer *planInstaller) syncEnabledPlugin(ctx context.Context, plan planView, consumers *consumerRegistry, id string) error {
+	generation := installer.trackingGeneration
+	if generation == 0 {
+		return nil
+	}
+	for _, p := range installer.sortedPlugins() {
+		if p.ID != id || !p.Enabled {
+			continue
+		}
+		sub := currentSubscription(plan, consumers, generation, p.Capabilities)
+		if sub.Capabilities != 0 {
+			if err := installer.control(ctx, func(c context.Context) error { return installer.plugins.UpdateSubscription(c, id, sub) }); err != nil {
+				return err
+			}
+		}
+		return installer.control(ctx, func(c context.Context) error { return installer.plugins.SetActive(c, id, sub.Capabilities != 0) })
+	}
+	return nil
+}
+
+func currentSubscription(plan planView, consumers *consumerRegistry, generation uint64, caps trackingmodel.Capability) pluginapi.Subscription {
+	var sub pluginapi.Subscription
+	if usablePlan(plan) {
+		if required, ok := plan.SubscriptionFor(caps); ok {
+			sub = required
+			sub.Generation = generation
+		}
+	}
+	if consumers != nil {
+		sub = unionPluginSubscription(sub, consumers.subscription(generation, caps))
+	}
+	return sub
 }
 
 func unionPluginSubscription(left, right pluginapi.Subscription) pluginapi.Subscription {

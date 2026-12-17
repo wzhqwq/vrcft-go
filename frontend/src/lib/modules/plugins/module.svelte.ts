@@ -146,6 +146,24 @@ export function createPluginsModule(port: PluginsPort): PluginsModule {
         query: data.queryText, filter: data.filter, page, pageSize: 24,
       }).page
     },
+    previewPackage: port.previewPackage ? () => port.previewPackage!() : undefined,
+    async installPackage(token, reuse) {
+      if (!port.installPackage || disposed) return false
+      const installed = await port.installPackage(token, reuse)
+      if (installed) {
+        data.queryText = ''
+        data.filter = 'all'
+        data.page = 1
+      }
+      await refresh()
+      return installed
+    },
+    async uninstallPackage(id, token) {
+      if (!port.uninstallPackage || disposed || operations.has(id)) return false
+      const removed = await port.uninstallPackage(id, token)
+      await refresh()
+      return removed
+    },
     setEnabled: (id, enabled) => mutate(id, enabled),
     setNativeAccess: (id, token, allow) => mutate(id, allow, token),
   }

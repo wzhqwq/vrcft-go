@@ -38,6 +38,7 @@ type Manifest struct {
 }
 
 type InstalledPlugin struct {
+	Managed    *ManagedPackage
 	Manifest   Manifest
 	RootDir    string
 	Executable string

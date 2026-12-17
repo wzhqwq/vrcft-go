@@ -11,6 +11,7 @@ import (
 	"github.com/wzhqwq/vrcft-go/internal/avatar"
 	"github.com/wzhqwq/vrcft-go/internal/osc"
 	"github.com/wzhqwq/vrcft-go/internal/pluginaccess"
+	"github.com/wzhqwq/vrcft-go/internal/plugininstall"
 	"github.com/wzhqwq/vrcft-go/internal/plugins"
 	"github.com/wzhqwq/vrcft-go/internal/processing"
 	"github.com/wzhqwq/vrcft-go/internal/tracking"
@@ -204,7 +205,11 @@ func productionApplicationDependencies() applicationDependencies {
 			}
 			options := config.pluginOptions
 			options.NativeGate = pluginaccess.New(config.pluginStorePath + ".grants")
-			return plugins.NewManager(catalog, store, plugins.NewProcessLauncher(), sink, options)
+			packages, err := plugininstall.New(config.pluginStorePath+".packages", []string{"steamlink", "pico-connect"}, options.NativeGate)
+			if err != nil {
+				return nil, err
+			}
+			return plugins.NewManager(packages.Catalog(catalog), store, plugins.NewProcessLauncher(), sink, options)
 		},
 		newPipeline: func(config processing.Config) (framePipeline, error) {
 			return processing.NewPipeline(config)
@@ -603,7 +608,10 @@ func (a *Application) SetNativeAccess(ctx context.Context, id, token string, all
 	if !ok {
 		return ErrInvalidLifecycle
 	}
-	return owner.SetNativeAccess(ctx, id, token, allow)
+	if err := owner.SetNativeAccess(ctx, id, token, allow); err != nil || !allow {
+		return err
+	}
+	return a.syncEnabledPlugin(ctx, id)
 }
 
 // SetPluginEnabled changes the desired enabled state of one plugin while the
@@ -616,7 +624,7 @@ func (a *Application) SetPluginEnabled(ctx context.Context, id string, enabled b
 		if err := a.plugins.Enable(ctx, id); err != nil {
 			return fmt.Errorf("enable plugin %q: %w", id, err)
 		}
-		return nil
+		return a.syncEnabledPlugin(ctx, id)
 	}
 	if err := a.plugins.Disable(ctx, id); err != nil {
 		return fmt.Errorf("disable plugin %q: %w", id, err)

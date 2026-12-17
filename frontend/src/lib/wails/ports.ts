@@ -1,6 +1,7 @@
 import type {
   DiagnosticsWire,
   PluginListWire,
+  PackagePreviewWire,
   PluginMutationWire,
   ProcessingSaveWire,
   ProcessingPreviewWire,
@@ -25,6 +26,9 @@ export interface RuntimePort {
 }
 
 export interface PluginsPort {
+  previewPackage?(): Promise<PackagePreviewWire>
+  installPackage?(token: string, reuse: boolean): Promise<boolean>
+  uninstallPackage?(id: string, token: string): Promise<boolean>
   list(): Promise<PluginListWire>
   setEnabled(pluginId: string, enabled: boolean): Promise<PluginMutationWire>
   setNativeAccess?(pluginId: string, token: string, allow: boolean): Promise<PluginMutationWire>

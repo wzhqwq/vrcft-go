@@ -102,6 +102,15 @@ func directoryDigest(p InstalledPlugin) ([32]byte, error) {
 }
 
 func (r *nativePermission) refresh() bool {
+	if managed := r.plugin.Managed; managed != nil {
+		req, err := managed.Verify()
+		if err != nil || req != r.request || r.token == "" {
+			r.request = req
+			r.authorized = false
+			r.token = rand.Text()
+		}
+		return err == nil
+	}
 	digest, err := directoryDigest(r.plugin)
 	if digest != r.request.Digest || err != nil || r.token == "" {
 		r.request.Digest = digest
@@ -169,7 +178,9 @@ func (m *pluginManager) SetNativeAccess(ctx context.Context, id, token string, a
 	if _, err := m.controlTarget(id); err != nil {
 		return err
 	}
+	m.mu.RLock()
 	r := m.permissions[id]
+	m.mu.RUnlock()
 	if r == nil {
 		return ErrInvalidState
 	}

@@ -193,6 +193,10 @@ func (m *pluginManager) Start(ctx context.Context) error {
 	ids := make([]string, 0, len(plugins))
 	for _, plugin := range plugins {
 		id := plugin.Manifest.ID
+		if plugin.Managed != nil && m.options.NativeGate == nil {
+			m.finishFailedStart(startDone)
+			return ErrInvalidState
+		}
 		if _, exists := installed[id]; exists {
 			m.finishFailedStart(startDone)
 			return fmt.Errorf("%w: %s", ErrDuplicatePluginID, id)
@@ -410,14 +414,16 @@ func (m *pluginManager) List() []RuntimeSnapshot {
 	ids := append([]string(nil), m.ids...)
 	supervisors := make([]pluginSupervisor, len(ids))
 	preferences := make([]PluginPreference, len(ids))
+	permissions := make([]*nativePermission, len(ids))
 	for index, id := range ids {
 		supervisors[index] = m.supervisors[id]
+		permissions[index] = m.permissions[id]
 		preferences[index] = m.settings.Plugins[id]
 	}
 	m.mu.RUnlock()
 	snapshots := make([]RuntimeSnapshot, len(ids))
 	for index, supervisor := range supervisors {
-		snapshots[index] = m.permissions[ids[index]].overlay(overlayPreference(supervisor.Snapshot(), preferences[index]))
+		snapshots[index] = permissions[index].overlay(overlayPreference(supervisor.Snapshot(), preferences[index]))
 	}
 	return snapshots
 }
@@ -425,12 +431,13 @@ func (m *pluginManager) List() []RuntimeSnapshot {
 func (m *pluginManager) Get(id string) (RuntimeSnapshot, bool) {
 	m.mu.RLock()
 	supervisor, exists := m.supervisors[id]
+	permission := m.permissions[id]
 	preference := m.settings.Plugins[id]
 	m.mu.RUnlock()
 	if !exists {
 		return RuntimeSnapshot{}, false
 	}
-	return m.permissions[id].overlay(overlayPreference(supervisor.Snapshot(), preference)), true
+	return permission.overlay(overlayPreference(supervisor.Snapshot(), preference)), true
 }
 
 func (m *pluginManager) PluginConfig(id string) (pluginapi.Config, bool) {
@@ -555,6 +562,9 @@ func (m *pluginManager) persistAndCommand(
 	currentTarget, err := m.controlTarget(id)
 	if err != nil {
 		return err
+	}
+	if currentTarget.admission != admissionToken {
+		return ErrUnknownPlugin
 	}
 	supervisor := currentTarget.supervisor
 	m.mu.RLock()

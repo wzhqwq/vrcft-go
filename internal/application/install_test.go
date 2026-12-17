@@ -43,6 +43,24 @@ func TestPlanInstallerAvatarPlannerAdapterPreservesResult(t *testing.T) {
 	}
 }
 
+func TestLivePluginJoinsCurrentConsumerGeneration(t *testing.T) {
+	recorder := &installRecorder{}
+	controls := newFakePlanPluginControls(recorder)
+	for i := range controls.snapshots {
+		controls.snapshots[i].Enabled = true
+	}
+	installer := newTestPlanInstaller(recorder, controls)
+	installer.trackingGeneration = 8
+	registry := newConsumerRegistry()
+	registry.add(ConsumerDescription{Channels: []processing.ChannelID{processing.ChannelEyeLeftGazeX}})
+	if err := installer.syncEnabledPlugin(t.Context(), nil, registry, "vendor.eye"); err != nil {
+		t.Fatal(err)
+	}
+	if installer.trackingGeneration != 8 || !controls.activeState["vendor.eye"] || recorder.contains("plugin.active:vendor.expression:false") {
+		t.Fatal("unexpected consumer changes", recorder)
+	}
+}
+
 func TestPlanInstallerReconcilesPreviewConsumersWithoutAvatar(t *testing.T) {
 	recorder := &installRecorder{}
 	controls := newFakePlanPluginControls(recorder)

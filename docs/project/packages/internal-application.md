@@ -3,7 +3,7 @@ id: internal-application
 kind: go-package
 path: internal/application
 milestone: M6
-depends_on: [internal-pluginaccess, internal-plugins, internal-tracking, internal-processing, internal-evaluator, internal-osc, internal-avatar]
+depends_on: [internal-plugininstall, internal-pluginaccess, internal-plugins, internal-tracking, internal-processing, internal-evaluator, internal-osc, internal-avatar]
 checks:
   - id: package-tests
     description: Application composition tests pass
@@ -78,6 +78,8 @@ The coordinator keeps only latest values and performs no unbounded queueing or f
 ## Security boundaries
 
 Production constructs a shared plugin grant store beside the plugin preferences file. Native approval and revocation require a running application. Builtin and development directories share the same policy.
+
+The production catalog reserves the Steam Link and PICO Connect IDs and reads local native packages from a separate user directory. A newly enabled plugin joins the current consumer and Avatar subscriptions without advancing the tracking generation for peers. Uninstall removes its tracking source.
 
 Configuration and component errors are sanitized at their owning boundaries. Status and plugin snapshots exclude tracking payloads, plugin-private configuration, credentials, process handles, and transport buffers. `PluginConfig` is the one explicit owned internal read of the user's non-credential plugin JSON; the root applies the Wails allowlist, size limit, cloning, and sanitized Problem mapping.
 ## Required tests

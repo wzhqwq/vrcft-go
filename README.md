@@ -21,7 +21,9 @@ Some bundled plugin work draws on community projects. In particular, the Steam L
 
 ## Get started on Windows
 
-Before a directory plugin can run, open **Plugins → Review permissions**. Check the source, ID and version. Choose **Allow native access and enable** only if you trust it with your files, network and devices. Existing enabled preferences are preserved while waiting. Disabling preserves permission. **Revoke access and disable** removes it. Changed files require another review.
+Before a plugin can run, open **Plugins → Review permissions**. Check the source, ID and version. Choose **Allow native access and enable** only if you trust it with your files, network and devices. Existing enabled preferences are preserved while waiting. Disabling preserves permission. **Revoke access and disable** removes it. Changed files require another review.
+
+In **Plugins**, choose **Install from ZIP** and review the ID, version, publisher and digest. The publisher is self-reported and the digest only identifies content. Local native packages install disabled. **Uninstall plugin** stops the plugin, revokes access and keeps its settings. On reinstall, select reuse to keep those settings. Leaving it unchecked replaces them with defaults.
 
 
 1. Build the desktop app with `./build/build-desktop.ps1` in PowerShell. The output is `build/bin/vrcft-go2.exe`, with the included plugins under `build/bin/plugins/`. You can also use `./build/build-desktop.ps1 -NSIS` to create an installer when NSIS is available. See [build instructions](build/README.md) for the artifact layout.

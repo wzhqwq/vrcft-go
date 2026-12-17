@@ -31,6 +31,9 @@ function state(overrides: Partial<PluginsModuleState> = {}): PluginsModuleState 
 
 function fixture(initial = state()) {
   const commands = {
+    previewPackage: vi.fn(async () => ({token:'selection', name:'Camera', id:'camera', version:'1.2', digest:'123'})),
+    installPackage: vi.fn(async () => true),
+    uninstallPackage: vi.fn(async () => true),
     setNativeAccess: vi.fn(async () => {}),
     setQuery: vi.fn<(query: string) => void>(),
     setFilter: vi.fn<(filter: PluginFilter) => void>(),
@@ -41,6 +44,27 @@ function fixture(initial = state()) {
 }
 
 describe('PluginsPage', () => {
+  it('previews the ZIP and keeps installation separate from native authorization', async () => {
+    const injected = fixture(state({visiblePlugins: []}))
+    render(PluginsPage, {props: {plugins: injected.module}})
+    await fireEvent.click(screen.getByRole('button', {name: '从 ZIP 安装'}))
+    expect(await screen.findByRole('dialog')).toHaveTextContent('Camera')
+    expect(injected.commands.installPackage).not.toHaveBeenCalled()
+    await fireEvent.click(screen.getByRole('button', {name: '安装并保持停用'}))
+    expect(injected.commands.installPackage).toHaveBeenCalledWith('selection', false)
+    expect(injected.commands.setNativeAccess).not.toHaveBeenCalled()
+  })
+
+  it('offers confirmed removal only for a local package', async () => {
+    const local = plugin('eye', {nativeToken:'instance', pluginSource:'local'})
+    const builtin = plugin('builtin', {nativeToken:'other', pluginSource:'builtin'})
+    const injected = fixture(state({visiblePlugins:[local,builtin]}))
+    render(PluginsPage, {props: {plugins: injected.module}})
+    await fireEvent.click(screen.getByRole('button', {name:'卸载插件'}))
+    expect(injected.commands.uninstallPackage).not.toHaveBeenCalled()
+    await fireEvent.click(screen.getByRole('button', {name:'确认卸载'}))
+    expect(injected.commands.uninstallPackage).toHaveBeenCalledWith('eye','instance')
+  })
   it('waits for separate consent before enabling a migrated directory plugin', async () => {
     const eye = plugin('eye', {nativeToken: 'reviewed', pluginSource: 'dev', state: 'disabled', active: false})
     const injected = fixture(state({visiblePlugins: [eye]}))

@@ -729,6 +729,10 @@ func TestApplicationPluginSubscriptionCoalescesAndCloses(t *testing.T) {
 		harness.manager.setSnapshots([]plugins.RuntimeSnapshot{{ID: "vendor.alpha", Name: name}})
 		harness.manager.events <- plugins.Event{Type: plugins.EventPluginStateChanged, PluginID: "vendor.alpha"}
 	}
+	// List increments its counter before the subscriber publishes. The next
+	// unbuffered event can only be accepted after that publication, and a
+	// log event does not enqueue another snapshot.
+	harness.manager.events <- plugins.Event{Type: plugins.EventPluginLog, PluginID: "vendor.alpha"}
 	awaitApplicationPluginListCalls(t, harness.manager, 4)
 	latest := receiveApplicationPluginSnapshots(t, updates)
 	if got := latest[0].Name; got != "three" {

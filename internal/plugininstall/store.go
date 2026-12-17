@@ -108,7 +108,14 @@ func (s *Store) Current(id string) (Receipt, error) {
 }
 
 func (s *Store) current(id string) (Receipt, error) {
-	dir := s.path(id)
+	r, err := s.readReceipt(s.path(id))
+	if err == nil && r.ID != id {
+		return Receipt{}, ErrChanged
+	}
+	return r, err
+}
+
+func (s *Store) readReceipt(dir string) (Receipt, error) {
 	info, err := os.Lstat(dir)
 	if err != nil {
 		return Receipt{}, err
@@ -131,7 +138,7 @@ func (s *Store) current(id string) (Receipt, error) {
 		return Receipt{}, err
 	}
 	var receipt Receipt
-	if len(data) > 4096 || json.Unmarshal(data, &receipt) != nil || receipt.ID != id || receipt.Installation == "" || len(receipt.Digest) != 64 {
+	if len(data) > 4096 || json.Unmarshal(data, &receipt) != nil || receipt.ID == "" || s.path(receipt.ID) != dir || receipt.Installation == "" || len(receipt.Digest) != 64 {
 		return Receipt{}, ErrChanged
 	}
 	return receipt, nil

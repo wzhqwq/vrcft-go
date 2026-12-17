@@ -2,7 +2,7 @@
 id: internal-plugininstall
 kind: go-package
 path: internal/plugininstall
-depends_on: [internal-pluginaccess, internal-pluginpackage]
+depends_on: [internal-plugins, internal-pluginaccess, internal-pluginpackage]
 checks:
   - id: package-tests
     description: Build and run available package tests on Windows
@@ -16,4 +16,4 @@ checks:
 
 Use a single Store and host-private root outside discovery paths. Supply all reserved IDs at construction. Install stages an inspected archive and publishes a new receipt and payload together. Existing IDs are refused. Request, Confirm and Start recheck the receipt and installed files. Start creates an authorization session only.
 
-The supervisor must stop the plugin before Uninstall revokes its grant and removes managed files. Keep settings and user data separate. Updates, interrupted cleanup recovery and live desktop activation remain pending. Windows tests use a local executable as inert input.
+The supervisor must stop the plugin before Uninstall revokes its grant and removes managed files. Keep settings and user data separate. Catalog merges managed packages with directory discovery. A valid receipt with a damaged payload remains removable. Updates and interrupted cleanup recovery remain pending. Windows tests use a local executable as inert input.

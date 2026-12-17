@@ -125,7 +125,7 @@ Catalog entries and executable paths must remain within validated roots. Manifes
 Executable package and race tests cover manifest and builtin/dev catalog validation, Lip-only manifest and Host negotiation, Host handshake phases and secret redaction, direct FrameSink delivery with identity and generation, absence of frame events, bounded event behavior, finite supervisor restart, and process/session shutdown. `integration_test.go` is Windows-only real-process evidence for named pipes, handshake, controls, telemetry, cleanup, crashes, and bounded restart.
 
 ## Known gaps
-The live manager currently handles directory plugins. Managed ZIP activation, restricted execution, updates and recovery remain pending.
+The manager dynamically adds and removes local native ZIP plugins. New installations start disabled. Authorization rechecks the managed receipt and digest on every launch. Only a managed entry may be uninstalled. Restricted execution, replacement and recovery remain pending.
 
 ## Completion definition
 Builtin and development plugins can be discovered and independently supervised as authenticated, bounded Host sessions; persistent preferences survive restart, session state does not, direct generation-bearing frames reach tracking, and crashes stop after the configured finite restart budget.

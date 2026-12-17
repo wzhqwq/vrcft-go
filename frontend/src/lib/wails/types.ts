@@ -76,6 +76,17 @@ export interface PluginListWire {
   problem?: ProblemWire | null
 }
 
+export interface PackagePreviewWire {
+  token?: string
+  issue?: string
+  id?: string
+  name?: string
+  version?: string
+  publisher?: string
+  digest?: string
+  capabilities?: string[]
+}
+
 export interface PluginWire {
   nativeToken?: string
   nativeAuthorized?: boolean

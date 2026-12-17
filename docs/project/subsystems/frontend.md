@@ -61,6 +61,8 @@ The UI renders bounded status snapshots rather than tracking frames, paginates p
 
 The plugin card displays the directory source, ID, version and native access warning before confirmation. Only a separate affirmative command grants native access. An opaque review identifier ties the command to the displayed record. The overview directs unapproved plugins to the full review.
 
+Local ZIP review and native permission are separate confirmations. The install dialog shows self-reported publisher and content digest. Uninstall is available only on managed local cards. Reuse of retained settings is opt-in.
+
 Only the typed Wails port adapters call generated bindings. Pages and reusable UI/pattern components do not import generated Wails code, and diagnostics excludes credentials, plugin-private JSON, process/session identifiers, executable paths, mutable backend objects, and raw internal errors.
 ## Required tests
 Vitest covers Wails ports and DTO mapping, independent module lifecycle/revision behavior, Settings and Processing draft behavior, reusable UI/layout/pattern accessibility and interaction contracts, and all five pages. Playwright covers deterministic mocked Wails workflows and responsive behavior at the supported floor and desktop viewports. `pnpm` test, browser, Svelte check, and production-build gates provide frontend evidence; Go tests, vet, and the Wails build verify the integration boundary.

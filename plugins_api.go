@@ -37,7 +37,8 @@ type pluginCommandGate struct {
 // lifecycle/event seams stay package-private so only the approved methods
 // are bound.
 type PluginsAPI struct {
-	store *moduleStore[[]PluginDTO]
+	packages packagePicker
+	store    *moduleStore[[]PluginDTO]
 
 	lifecycleMu sync.Mutex
 	mu          sync.Mutex
@@ -373,6 +374,9 @@ type admittedPluginCommand struct {
 }
 
 func (api *PluginsAPI) admit(pluginID string) (*admittedPluginCommand, error) {
+	return api.admitFor(pluginID, pluginCommandTimeout)
+}
+func (api *PluginsAPI) admitFor(pluginID string, timeout time.Duration) (*admittedPluginCommand, error) {
 	api.mu.Lock()
 	if api.closed || !api.accepting || api.backend == nil || api.session == nil {
 		api.mu.Unlock()
@@ -391,7 +395,7 @@ func (api *PluginsAPI) admit(pluginID string) (*admittedPluginCommand, error) {
 	api.commandsWG.Add(1)
 	api.mu.Unlock()
 
-	ctx, cancel := context.WithTimeout(session, pluginCommandTimeout)
+	ctx, cancel := context.WithTimeout(session, timeout)
 	command := &admittedPluginCommand{api: api, backend: backend, ctx: ctx, cancel: cancel, gate: gate, generation: generation}
 	select {
 	case <-ctx.Done():

@@ -1,3 +1,4 @@
+import type {PackagePreviewWire} from '../../wails/types.js'
 import type {ProblemView} from '../../presentation/problem.js'
 import type {ModuleStatus} from '../shared/module-state.js'
 
@@ -78,6 +79,9 @@ export interface PluginsModuleState {
 }
 
 export interface PluginsModule {
+  previewPackage?(): Promise<PackagePreviewWire>
+  installPackage?(token: string, reuse: boolean): Promise<boolean>
+  uninstallPackage?(id: string, token: string): Promise<boolean>
   readonly state: PluginsModuleState
   start(): Promise<void>
   refresh(): Promise<void>

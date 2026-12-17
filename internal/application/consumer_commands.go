@@ -9,12 +9,13 @@ import (
 )
 
 type consumerCommand struct {
-	description ConsumerDescription
-	id          uint64
-	remove      bool
-	updateDraft bool
-	sink        *processingPreviewSink
-	reply        chan consumerResult
+	enabledPlugin string
+	description   ConsumerDescription
+	id            uint64
+	remove        bool
+	updateDraft   bool
+	sink          *processingPreviewSink
+	reply         chan consumerResult
 }
 
 type consumerResult struct {
@@ -69,6 +70,10 @@ func (c *coordinator) sendConsumerCommand(ctx context.Context, command consumerC
 func (c *coordinator) handleConsumerCommand(ctx context.Context, command consumerCommand) {
 	if c.consumers == nil {
 		c.consumers = newConsumerRegistry()
+	}
+	if command.enabledPlugin != "" {
+		command.reply <- consumerResult{err: c.installer.syncEnabledPlugin(ctx, c.current, c.consumers, command.enabledPlugin)}
+		return
 	}
 	if command.updateDraft {
 		if sink, ok := c.previewSinks[command.id]; ok {

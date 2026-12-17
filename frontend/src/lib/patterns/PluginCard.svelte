@@ -17,21 +17,23 @@
 	troubleshooting?: {readonly 'en-US': readonly string[]; readonly 'zh-CN': readonly string[]};
     nativeToken?: string; nativeAuthorized?: boolean; nativeUnavailable?: boolean; pluginSource?: string; version?: string;
     onAccess?: (token: string, allow: boolean) => void;
+    onRemove?: (token: string) => void;
     loading?: boolean; error?: string; problem?: ProblemView;
     onCommand?: (command: PluginCardCommand) => void;
     onCopyDiagnostic?: (text: string) => void;
   };
-  let {nativeToken, nativeAuthorized, nativeUnavailable, pluginSource, version, onAccess,
-    id, name, description, enabled, active = false, state = '', capabilities = [], frameRate = 0,
+  let {nativeToken, nativeAuthorized, nativeUnavailable, pluginSource, version, onAccess, onRemove,
+    id, name, description, enabled, active = false, state: lifecycle = '', capabilities = [], frameRate = 0,
 	deviceStatus, troubleshooting, restartCount = 0, loading = false, error, problem, onCommand, onCopyDiagnostic}: Props = $props();
+  let removing = $state(false)
   const titleId = $props.id();
   const pendingId = `${titleId}-pending`;
-	let deviceUnavailable = $derived(enabled && state === 'running' && (deviceStatus?.state === 'error' || deviceStatus?.state === 'disconnected'));
+	let deviceUnavailable = $derived(enabled && lifecycle === 'running' && (deviceStatus?.state === 'error' || deviceStatus?.state === 'disconnected'));
 	let deviceLabel = $derived(deviceStatus ? (copy.state.device[deviceStatus.state as keyof typeof copy.state.device] ?? deviceStatus.state) : '');
 	let deviceMessage = $derived(deviceStatus?.message || copy.pluginCard.noTrackingData);
   let details = $derived([
-    {label: copy.pluginCard.lifecycle, value: localizedState(copy.state.plugin, state)},
-	...(enabled && state === 'running' && deviceStatus ? [{label: copy.pluginCard.deviceStatus, value: deviceLabel}] : []),
+    {label: copy.pluginCard.lifecycle, value: localizedState(copy.state.plugin, lifecycle)},
+	...(enabled && lifecycle === 'running' && deviceStatus ? [{label: copy.pluginCard.deviceStatus, value: deviceLabel}] : []),
     ...(active ? [{label: copy.pluginCard.frameRate, value: `${frameRate.toFixed(1)} FPS`}] : []),
     {label: copy.pluginCard.restarts, value: String(restartCount)},
   ]);
@@ -77,19 +79,25 @@
   {#if nativeToken && onAccess}
     {#key nativeToken}
       {@const token = nativeToken}
-      {@const source = pluginSource === 'dev' ? copy.pluginCard.dev : copy.pluginCard.builtin}
+      {@const source = pluginSource === 'local' ? copy.pluginCard.local : pluginSource === 'dev' ? copy.pluginCard.dev : copy.pluginCard.builtin}
       <div class="grid gap-2 border-t border-border pt-3 text-sm">
         <span class="text-text-muted">{source} · {version}</span>
         {#if nativeAuthorized}
           <span>{copy.pluginCard.native}</span>
           <Button label={copy.pluginCard.revoke} disabled={loading} onclick={() => onAccess?.(token, false)} />
         {:else if nativeUnavailable}
-          <p class="text-warning">{copy.pluginCard.unavailable}</p>
+          <p class="text-warning">{pluginSource === 'local' ? copy.pluginCard.damaged : copy.pluginCard.unavailable}</p>
         {:else}
           {#if enabled}<p class="text-warning">{copy.pluginCard.waiting}</p>{/if}
           <Dialog triggerLabel={copy.pluginCard.review} title={name} description={copy.pluginCard.risk}>
             <p class="break-all text-sm">{source} · {id} · {version}</p>
             <Button label={copy.pluginCard.allow} disabled={loading} onclick={() => onAccess?.(token, true)} />
+          </Dialog>
+        {/if}
+        {#if pluginSource === 'local' && onRemove}
+          <Dialog bind:open={removing} triggerLabel={copy.pluginCard.uninstall} title={copy.pluginCard.uninstall} description={copy.pluginCard.removeNote}>
+            <p class="break-all">{name} · {id} · {version}</p>
+            <Button label={copy.pluginCard.remove} tone="danger" disabled={loading} onclick={() => { removing = false; onRemove?.(token) }} />
           </Dialog>
         {/if}
       </div>
