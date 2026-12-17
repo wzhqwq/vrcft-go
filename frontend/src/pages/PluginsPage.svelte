@@ -34,8 +34,8 @@
       preview = await plugins.previewPackage()
       if (preview.issue) {
         const labels = copy.pluginCard
-        failed = true
-        notice = preview.issue === 'conflict' ? labels.duplicate :
+        failed = preview.issue !== 'identical'
+        notice = preview.issue === 'identical' ? labels.identical : preview.issue === 'conflict' ? labels.duplicate :
           preview.issue === 'invalid' ? labels.invalidZip : labels.failed
       }
       open = Boolean(preview.token)
@@ -65,6 +65,25 @@
     }
   }
 
+  async function replacePackage(mode: 'restricted' | 'native') {
+    if (busy || !preview.current || !preview.token || !plugins.updatePackage) return
+    busy = true
+    open = false
+    failed = false
+    notice = copy.pluginCard.updating
+    try {
+      const result = await plugins.updatePackage(preview.token, mode)
+      failed = result !== 'updated'
+      notice = result === 'updated' ? copy.pluginCard.updated : result === 'sync_failed' ? copy.pluginCard.syncFailed
+        : result === 'unchanged' ? copy.pluginCard.unchanged : copy.pluginCard.unknown
+    } catch {
+      failed = true
+      notice = copy.pluginCard.unknown
+    } finally {
+      busy = false
+    }
+  }
+
   function selectFilter(filter: PluginFilter) {
     if (plugins.state.query.filter !== filter) plugins.setFilter(filter)
   }
@@ -79,19 +98,58 @@
     {/snippet}
   </PageHeader>
   {#if notice}<p class={failed ? 'text-warning' : 'text-accent'} role="status">{notice}</p>{/if}
-  <Dialog bind:open showTrigger={false} triggerLabel={copy.pluginCard.importZip} title={copy.pluginCard.installTitle} description={preview.supportsRestricted ? copy.pluginCard.sandbox : copy.pluginCard.nativeOnly}>
-    {#if preview.loopbackUDP}<p>{copy.pluginCard.relay} · 127.0.0.1:{preview.loopbackUDP}</p>{/if}
-    <div class="grid min-w-0 gap-2 break-all rounded-lg border border-border bg-surface-raised p-3">
-      <strong>{preview.name} · {preview.version}</strong>
-      <span>{preview.id} · {preview.capabilities?.join(' / ')}</span>
-      <span class="text-sm">{copy.pluginCard.publisher} · {preview.publisher || '—'}</span>
-      <code class="text-xs text-text-muted">SHA-256 · {preview.digest}</code>
-    </div>
-    <div class="grid gap-1">
-      <label class="flex items-center gap-2"><input type="checkbox" bind:checked={reuse} />{copy.pluginCard.reuse}</label>
-      <p class="text-sm text-text-muted">{copy.pluginCard.resetNote}</p>
-    </div>
-    <Button label={copy.pluginCard.install} disabled={busy || !preview.token} onclick={() => changePackage()} />
+  <Dialog bind:open showTrigger={false} triggerLabel={copy.pluginCard.importZip}
+    title={preview.current ? copy.pluginCard.reviewUpdate : copy.pluginCard.installTitle}
+    description={preview.current ? copy.pluginCard.trial : preview.supportsRestricted ? copy.pluginCard.sandbox : copy.pluginCard.nativeOnly}>
+    {#if preview.current}
+      {@const previous = preview.current}
+      {@const labels = copy.pluginCard}
+      <strong class="break-all">{preview.name} · {preview.id}</strong>
+      {#if previous.publisher !== preview.publisher}
+        <p class="text-warning">{labels.publisherChanged}</p>
+      {/if}
+      <div class="grid grid-cols-2 gap-2 text-sm">
+        {#each [previous, preview] as item, index}
+          <div class="grid min-w-0 content-start gap-1 break-words rounded-lg border border-border bg-surface-raised p-3">
+            <span class="text-text-muted">{index ? labels.candidate : labels.currentPackage}</span>
+            <strong class="text-lg">{item.version}</strong>
+            <span>{labels.publisher} · {item.publisher || '—'}</span>
+            <span>{item.capabilities?.join(' / ') || '—'}</span>
+            <span>{item.supportsRestricted ? labels.restrictedMode : labels.nativeMode}</span>
+            {#if item.loopbackUDP}<span>{labels.relay} · 127.0.0.1:{item.loopbackUDP}</span>{/if}
+          </div>
+        {/each}
+      </div>
+      <p class="text-sm">{labels.currentPackage} · {previous.enabled ? copy.state.enabled : copy.state.disabled} ·
+        {previous.grant === 'native' ? labels.native : previous.grant === 'restricted' ? labels.restricted : labels.noGrant}</p>
+      <code class="break-all text-xs text-text-muted">SHA-256 · {preview.digest}</code>
+      {#snippet nativeTrial()}
+        <p class="my-2 text-sm text-warning">{labels.risk} {labels.externalWrites}</p>
+        <Button label={labels.replaceNative} disabled={busy} onclick={() => replacePackage('native')} />
+      {/snippet}
+      {#if preview.supportsRestricted}
+        <Button label={labels.replaceRestricted} disabled={busy} onclick={() => replacePackage('restricted')} />
+        <details>
+          <summary class="cursor-pointer text-sm">{labels.compatibility}</summary>
+          {@render nativeTrial()}
+        </details>
+      {:else}
+        {@render nativeTrial()}
+      {/if}
+    {:else}
+      {#if preview.loopbackUDP}<p>{copy.pluginCard.relay} · 127.0.0.1:{preview.loopbackUDP}</p>{/if}
+      <div class="grid min-w-0 gap-2 break-all rounded-lg border border-border bg-surface-raised p-3">
+        <strong>{preview.name} · {preview.version}</strong>
+        <span>{preview.id} · {preview.capabilities?.join(' / ')}</span>
+        <span class="text-sm">{copy.pluginCard.publisher} · {preview.publisher || '—'}</span>
+        <code class="text-xs text-text-muted">SHA-256 · {preview.digest}</code>
+      </div>
+      <div class="grid gap-1">
+        <label class="flex items-center gap-2"><input type="checkbox" bind:checked={reuse} />{copy.pluginCard.reuse}</label>
+        <p class="text-sm text-text-muted">{copy.pluginCard.resetNote}</p>
+      </div>
+      <Button label={copy.pluginCard.install} disabled={busy || !preview.token} onclick={() => changePackage()} />
+    {/if}
   </Dialog>
 
   {#if plugins.state.status === 'loading'}

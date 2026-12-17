@@ -77,6 +77,15 @@ export interface PluginListWire {
 }
 
 export interface PackagePreviewWire {
+  current?: {
+    version: string
+    publisher: string
+    supportsRestricted: boolean
+    loopbackUDP: number
+    capabilities: string[]
+    grant: string
+    enabled: boolean
+  }
   supportsRestricted?: boolean
   loopbackUDP?: number
   token?: string

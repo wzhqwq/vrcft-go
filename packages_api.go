@@ -7,23 +7,37 @@ import (
 	"time"
 
 	"github.com/wailsapp/wails/v2/pkg/runtime"
+	"github.com/wzhqwq/vrcft-go/internal/pluginaccess"
 	"github.com/wzhqwq/vrcft-go/internal/pluginpackage"
 )
 
+type CurrentPackage struct {
+	Version            string   `json:"version"`
+	Publisher          string   `json:"publisher"`
+	SupportsRestricted bool     `json:"supportsRestricted"`
+	LoopbackUDP        uint16   `json:"loopbackUDP"`
+	Capabilities       []string `json:"capabilities"`
+	Grant              string   `json:"grant"`
+	Enabled            bool     `json:"enabled"`
+}
+
 type PackagePreview struct {
-	SupportsRestricted bool     `json:"supportsRestricted,omitempty"`
-	LoopbackUDP        uint16   `json:"loopbackUDP,omitempty"`
-	Token              string   `json:"token,omitempty"`
-	ID                 string   `json:"id,omitempty"`
-	Name               string   `json:"name,omitempty"`
-	Version            string   `json:"version,omitempty"`
-	Publisher          string   `json:"publisher,omitempty"`
-	Digest             string   `json:"digest,omitempty"`
-	Capabilities       []string `json:"capabilities,omitempty"`
-	Issue              string   `json:"issue,omitempty"`
+	Current            *CurrentPackage `json:"current,omitempty"`
+	SupportsRestricted bool            `json:"supportsRestricted,omitempty"`
+	LoopbackUDP        uint16          `json:"loopbackUDP,omitempty"`
+	Token              string          `json:"token,omitempty"`
+	ID                 string          `json:"id,omitempty"`
+	Name               string          `json:"name,omitempty"`
+	Version            string          `json:"version,omitempty"`
+	Publisher          string          `json:"publisher,omitempty"`
+	Digest             string          `json:"digest,omitempty"`
+	Capabilities       []string        `json:"capabilities,omitempty"`
+	Issue              string          `json:"issue,omitempty"`
 }
 
 type packageSelection struct {
+	instance                string
+	restricted              bool
 	id, path, digest, token string
 	generation              uint64
 }
@@ -72,12 +86,29 @@ func (api *PluginsAPI) PreviewPackage() PackagePreview {
 	if validatePublicPluginID(m.ID) != nil || !validPublicText(m.Version, maxPublicPluginVersionBytes) {
 		return PackagePreview{Issue: "invalid"}
 	}
-	if _, exists := findPluginSnapshot(backend.Plugins(), m.ID); exists || m.ID == "steamlink" || m.ID == "pico-connect" {
+	if m.ID == "steamlink" || m.ID == "pico-connect" {
 		return PackagePreview{Issue: "conflict"}
 	}
-
-	picker.pending = packageSelection{id: m.ID, path: path, digest: result.Digest, token: rand.Text(), generation: generation}
-	return PackagePreview{SupportsRestricted: result.Metadata.Mode == "restricted", LoopbackUDP: result.Metadata.UDPPort, Token: picker.pending.token, ID: m.ID, Name: m.Name, Version: m.Version, Publisher: result.Metadata.Publisher, Digest: result.Digest, Capabilities: capabilityNames(m.Capabilities)}
+	selection := packageSelection{id: m.ID, path: path, digest: result.Digest, token: rand.Text(), generation: generation, restricted: result.Metadata.Mode == "restricted"}
+	preview := PackagePreview{SupportsRestricted: selection.restricted, LoopbackUDP: result.Metadata.UDPPort, Token: selection.token, ID: m.ID, Name: m.Name, Version: m.Version, Publisher: result.Metadata.Publisher, Digest: result.Digest, Capabilities: capabilityNames(m.Capabilities)}
+	if old, exists := findPluginSnapshot(backend.Plugins(), m.ID); exists {
+		if old.PluginSource != "local" || old.NativeToken == "" || old.NativeUnavailable {
+			return PackagePreview{Issue: "conflict"}
+		}
+		if old.PackageDigest == selection.digest {
+			return PackagePreview{Issue: "identical"}
+		}
+		selection.instance = old.NativeToken
+		grant := "none"
+		if old.RestrictedAuthorized {
+			grant = "restricted"
+		} else if old.NativeAuthorized {
+			grant = "native"
+		}
+		preview.Current = &CurrentPackage{Version: old.Version, Publisher: old.PackagePublisher, SupportsRestricted: old.SupportsRestricted, LoopbackUDP: old.LoopbackUDP, Capabilities: capabilityNames(old.Capabilities), Grant: grant, Enabled: old.Enabled}
+	}
+	picker.pending = selection
+	return preview
 }
 
 // InstallPackage consumes a single preview. No executable path or metadata
@@ -86,7 +117,7 @@ func (api *PluginsAPI) InstallPackage(token string, reuse bool) bool {
 	picker := &api.packages
 	picker.mu.Lock()
 	selection := picker.pending
-	if token == "" || token != selection.token {
+	if token == "" || token != selection.token || selection.instance != "" {
 		picker.mu.Unlock()
 		return false
 	}
@@ -106,6 +137,40 @@ func (api *PluginsAPI) InstallPackage(token string, reuse bool) bool {
 	err = owner.InstallPackage(command.ctx, selection.id, selection.path, selection.digest, reuse)
 	api.refreshBackend(command.backend, command.generation, false)
 	return err == nil
+}
+
+// UpdatePackage requires a separate explicit choice of trial mode. The
+// host owns the previous identity, archive path and expected content digest.
+func (api *PluginsAPI) UpdatePackage(token, mode string) string {
+	picker := &api.packages
+	picker.mu.Lock()
+	s := picker.pending
+	if token == "" || token != s.token || s.instance == "" || (mode != "native" && !(mode == "restricted" && s.restricted)) {
+		picker.mu.Unlock()
+		return "unchanged"
+	}
+	picker.pending = packageSelection{}
+	picker.mu.Unlock()
+	cmd, err := api.admitFor(s.id, time.Minute)
+	if err != nil {
+		return "unchanged"
+	}
+	defer cmd.release()
+	owner, ok := cmd.backend.(interface {
+		UpdatePackage(context.Context, string, string, string, string, pluginaccess.Mode) (bool, error)
+	})
+	if !ok || cmd.generation != s.generation {
+		return "unchanged"
+	}
+	committed, err := owner.UpdatePackage(cmd.ctx, s.id, s.instance, s.path, s.digest, pluginaccess.Mode(mode))
+	api.refreshBackend(cmd.backend, cmd.generation, false)
+	if !committed {
+		return "unchanged"
+	}
+	if err != nil {
+		return "sync_failed"
+	}
+	return "updated"
 }
 
 func (api *PluginsAPI) UninstallPackage(id, token string) bool {

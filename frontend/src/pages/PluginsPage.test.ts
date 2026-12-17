@@ -33,6 +33,7 @@ function fixture(initial = state()) {
   const commands = {
     previewPackage: vi.fn(async () => ({token:'selection', name:'Camera', id:'camera', version:'1.2', digest:'123'})),
     installPackage: vi.fn(async () => true),
+    updatePackage: vi.fn(async () => 'updated'),
     uninstallPackage: vi.fn(async () => true),
     setNativeAccess: vi.fn(async () => {}),
     setRestrictedAccess: vi.fn(async () => {}),
@@ -45,6 +46,21 @@ function fixture(initial = state()) {
 }
 
 describe('PluginsPage', () => {
+  it('compares package permissions and requires fresh approval for replacement', async () => {
+    const injected = fixture(state({visiblePlugins: []}))
+    const candidate = {token:'review', id:'camera', name:'Camera', version:'2.0.0', publisher:'Next', digest:'abc',
+      supportsRestricted:true, loopbackUDP:9016, capabilities:['eye'],
+      current:{version:'1.0.0', publisher:'First', grant:'restricted', supportsRestricted:true, loopbackUDP:9015, capabilities:['eye'], enabled:true}}
+    injected.commands.previewPackage.mockResolvedValue(candidate)
+    render(PluginsPage, {props:{plugins:injected.module}})
+    await fireEvent.click(screen.getByRole('button',{name:'从 ZIP 安装'}))
+    const dialog = await screen.findByRole('dialog')
+    for (const text of ['1.0.0','2.0.0','First','Next','9015','9016','发布者已变化']) expect(dialog).toHaveTextContent(text)
+    expect(injected.commands.updatePackage).not.toHaveBeenCalled()
+    await fireEvent.click(screen.getByRole('button',{name:'授权受限试运行并替换'}))
+    expect(injected.commands.updatePackage).toHaveBeenCalledWith('review','restricted')
+    expect(injected.commands.installPackage).not.toHaveBeenCalled()
+  })
   it('reviews the exact loopback port and sends only the restricted approval', async () => {
     const item = plugin('eye', {nativeToken:'review', pluginSource:'local', enabled:false, supportsRestricted:true, loopbackUDP:9015})
     const injected = fixture(state({visiblePlugins:[item]}))

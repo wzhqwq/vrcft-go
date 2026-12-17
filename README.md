@@ -25,6 +25,8 @@ Before a plugin can run, open **Plugins → Review permissions**. Check the sour
 
 In **Plugins**, choose **Install from ZIP** and review the ID, version, publisher and digest. The publisher is self-reported and the digest only identifies content. Local restricted and native packages install disabled. **Uninstall plugin** stops the plugin, revokes access and keeps its settings. On reinstall, select reuse to keep those settings. Leaving it unchecked replaces them with defaults.
 
+To update a local plugin, select a ZIP with the same ID. Compare the publisher, version, capabilities and requested access. Choose a new grant to test the replacement, even if the plugin is disabled. The host switches versions after a successful handshake and preserves settings and enabled state. A failed trial leaves the old version selected and resumes it only if enabled and still authorized. Rollback cannot undo changes a native plugin makes outside the host.
+
 Try [Loopback Eye](examples/loopback/README.md) to build a restricted plugin and test left eye openness from simulated UDP input without hardware.
 
 

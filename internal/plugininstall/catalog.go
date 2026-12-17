@@ -77,7 +77,7 @@ func (c *catalog) Install(id, path, digest string) (plugins.InstalledPlugin, err
 }
 
 func (s *Store) plugin(r Receipt) (plugins.InstalledPlugin, error) {
-	path := filepath.Join(s.path(r.ID), "payload")
+	path := filepath.Join(s.versionDir(r), "payload")
 	info, err := os.Lstat(path)
 	if err != nil || !info.IsDir() {
 		return plugins.InstalledPlugin{}, ErrChanged
@@ -89,6 +89,9 @@ func (s *Store) plugin(r Receipt) (plugins.InstalledPlugin, error) {
 	return plugins.InstalledPlugin{
 		Source: "local", RootDir: path, Manifest: preview.Manifest, Executable: filepath.Join(path, preview.Manifest.Entrypoint),
 		Managed: &plugins.ManagedPackage{
+			Digest: r.Digest,
+			Gate:   s.gateFor(r), Publisher: preview.Metadata.Publisher,
+			Prepare:    func(path, digest string) (*plugins.PendingUpdate, error) { return s.prepareUpdate(r, path, digest) },
 			Restricted: preview.Metadata.Mode == "restricted", UDPPort: preview.Metadata.UDPPort,
 			Stage:  func(dest string) error { return pluginpackage.Stage(path, dest, r.Digest) },
 			Verify: func() (pluginaccess.Request, error) { return s.Request(r, pluginaccess.Native) },

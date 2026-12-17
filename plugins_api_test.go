@@ -175,7 +175,7 @@ func TestPluginsAPIExposesOnlyApprovedWailsMethods(t *testing.T) {
 	for index := 0; index < typeOfAPI.NumMethod(); index++ {
 		got = append(got, typeOfAPI.Method(index).Name)
 	}
-	want := []string{"GetConfig", "InstallPackage", "List", "PreviewPackage", "SetEnabled", "SetNativeAccess", "SetRestrictedAccess", "UninstallPackage", "UpdateConfig"}
+	want := []string{"GetConfig", "InstallPackage", "List", "PreviewPackage", "SetEnabled", "SetNativeAccess", "SetRestrictedAccess", "UninstallPackage", "UpdateConfig", "UpdatePackage"}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("exported PluginsAPI methods = %v, want %v", got, want)
 	}

@@ -61,6 +61,8 @@ It does not reimplement plugin, tracking, processing, evaluator, avatar, or OSC 
 The coordinator precomputes dependency leaves for the active ready plan's recognized parameter IDs. Each evaluated parameter is currently driven only when every required input group is fresh, its concrete validity bits are present, and evaluation returns a valid value. It clears flags on plan changes and stale ticks without coupling drive status to OSC connection health. The owned `Status.PlanParameters` list contains only bounded names and Boolean flags; changes are published at most once per second rather than per frame.
 Processing consumers register required channel sets; their union with the active Avatar plan determines plugin subscriptions. Tracking generations advance independently of OSC plan generations, allowing bounded live previews without an Avatar. The coordinator processes frames whenever a consumer exists, serializes validated processing pipeline replacement at a frame boundary, and emits latest-only input, applied, and draft samples without blocking OSC.
 
+After a managed package replacement, reapply current consumer subscriptions to the new supervisor. Report synchronization failure separately from a failed trial because the receipt has already changed.
+
 ## Public/internal interfaces
 `Config.Logger` optionally accepts the root's slog logger. The coordinator forwards plugin log events and records plugin state, session, or error changes while suppressing repeated telemetry-only snapshots; plugin log levels and dropped-record reports are preserved. The production handler uses a bounded disk queue; it does not perform file I/O on the coordinator's frame path. A nil logger preserves existing embedding behavior.
 

@@ -27,13 +27,15 @@ var (
 // may edit this directory. Each installed directory contains a host receipt
 // alongside (never inside) the extracted payload.
 type Store struct {
-	root     string
-	reserved map[string]bool
-	gate     *pluginaccess.Gate
-	mu       sync.Mutex
+	root         string
+	reserved     map[string]bool
+	gate         *pluginaccess.Gate
+	mu           sync.Mutex
+	versionGates sync.Map
 }
 
 type Receipt struct {
+	Versioned    bool `json:",omitempty"`
 	ID           string
 	Installation string
 	Digest       string
@@ -76,7 +78,7 @@ func (s *Store) Install(archive, expectedDigest string) (Receipt, error) {
 	if len(id) > 256 || s.reserved[id] {
 		return Receipt{}, ErrConflict
 	}
-	receipt := Receipt{id, rand.Text(), checked.Digest}
+	receipt := Receipt{ID: id, Installation: rand.Text(), Digest: checked.Digest}
 	if receipt.Digest != expectedDigest {
 		return Receipt{}, ErrChanged
 	}
@@ -141,6 +143,12 @@ func (s *Store) readReceipt(dir string) (Receipt, error) {
 	if len(data) > 4096 || json.Unmarshal(data, &receipt) != nil || receipt.ID == "" || s.path(receipt.ID) != dir || receipt.Installation == "" || len(receipt.Digest) != 64 {
 		return Receipt{}, ErrChanged
 	}
+	if receipt.Versioned {
+		info, err := os.Lstat(s.versionDir(receipt))
+		if err != nil || !info.IsDir() {
+			return Receipt{}, ErrChanged
+		}
+	}
 	return receipt, nil
 }
 
@@ -157,13 +165,14 @@ func (s *Store) Uninstall(expected Receipt) error {
 	if current != expected {
 		return ErrChanged
 	}
-	if err := s.gate.Revoke(expected.ID); err != nil {
+	if err := s.gateFor(expected).Revoke(expected.ID); err != nil {
 		return err
 	}
 	trash := filepath.Join(s.root, ".removing-"+rand.Text())
 	if err := os.Rename(s.path(expected.ID), trash); err != nil {
 		return err
 	}
+	s.versionGates.Delete(expected)
 	return os.RemoveAll(trash)
 }
 

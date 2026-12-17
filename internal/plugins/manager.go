@@ -56,6 +56,7 @@ const (
 )
 
 type pluginManager struct {
+	updates     sync.WaitGroup
 	permissions map[string]*nativePermission
 	catalog     Catalog
 	store       Store
@@ -632,7 +633,16 @@ func (m *pluginManager) command(ctx context.Context, id string, command supervis
 	if err := acquireManagerToken(ctx, target.admission); err != nil {
 		return err
 	}
-	result, admission := beginSupervisorCommand(ctx, target.supervisor, command)
+	// A live update may have replaced the supervisor while we waited.
+	current, err := m.controlTarget(id)
+	if err != nil || current.admission != target.admission {
+		target.admission <- struct{}{}
+		if err != nil {
+			return err
+		}
+		return ErrUnknownPlugin
+	}
+	result, admission := beginSupervisorCommand(ctx, current.supervisor, command)
 	admissionErr := admission.wait()
 	target.admission <- struct{}{}
 	return finishManagerCommand(ctx, result, admissionErr)
@@ -738,6 +748,7 @@ func (m *pluginManager) Close(ctx context.Context) error {
 
 func (m *pluginManager) finishClose(startDone <-chan struct{}) {
 	<-startDone
+	m.updates.Wait()
 	m.mu.RLock()
 	supervisors := make(map[string]pluginSupervisor, len(m.supervisors))
 	for id, supervisor := range m.supervisors {

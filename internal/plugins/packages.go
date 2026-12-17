@@ -11,6 +11,10 @@ import (
 // ManagedPackage binds installation-specific operations to host-owned receipts.
 // Directory plugins have no removal callback.
 type ManagedPackage struct {
+	Digest     string
+	Gate       *pluginaccess.Gate
+	Publisher  string
+	Prepare    func(path, digest string) (*PendingUpdate, error)
 	Restricted bool
 	UDPPort    uint16
 	Stage      func(string) error
@@ -19,6 +23,7 @@ type ManagedPackage struct {
 }
 
 type PackageManager interface {
+	UpdatePackage(ctx context.Context, id, token, path, digest string, mode pluginaccess.Mode) error
 	Manager
 	SetNativeAccess(context.Context, string, string, bool) error
 	SetRestrictedAccess(context.Context, string, string) error

@@ -33,6 +33,10 @@ func newNativePermission(gate *pluginaccess.Gate, p InstalledPlugin, installed t
 	r := &nativePermission{gate: gate, plugin: p, request: pluginaccess.Request{
 		PluginID: p.Manifest.ID, Installation: fmt.Sprintf("%x", sha256.Sum256([]byte(identity))), Mode: pluginaccess.Native,
 	}}
+	if p.Managed != nil && p.Managed.Gate != nil {
+		gate = p.Managed.Gate
+		r.gate = gate
+	}
 	r.refresh()
 	if p.Managed != nil && p.Managed.Restricted {
 		candidate := r.request
@@ -140,6 +144,8 @@ func (r *nativePermission) overlay(s RuntimeSnapshot) RuntimeSnapshot {
 	defer r.mu.Unlock()
 	s.NativeToken = r.token
 	if managed := r.plugin.Managed; managed != nil {
+		s.PackagePublisher = managed.Publisher
+		s.PackageDigest = managed.Digest
 		s.SupportsRestricted = managed.Restricted
 		s.LoopbackUDP = managed.UDPPort
 	}
@@ -167,7 +173,7 @@ func (r *nativePermission) start(ctx context.Context) (*pluginaccess.Session, er
 func (r *nativePermission) change(token string, allow bool, mode pluginaccess.Mode) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if token != r.token {
+	if token == "" || token != r.token {
 		return pluginaccess.ErrNotAuthorized
 	}
 	if allow {

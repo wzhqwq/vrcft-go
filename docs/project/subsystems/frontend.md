@@ -63,6 +63,8 @@ The plugin card displays the directory source, ID, version and native access war
 
 Local ZIP review and permission to run are separate confirmations. The install dialog shows self-reported publisher and content digest. Uninstall is available only on managed local cards. Reuse of retained settings is opt-in. Restricted packages show the requested loopback port and offer restricted access first. Native approval requires a separate action under compatibility options.
 
+A same-ID local ZIP opens a replacement review with the two versions, self-reported publishers, capabilities, modes and requested UDP ports. Highlight publisher changes. A separate mode-specific confirmation permits trial execution even when disabled. Distinguish a failed trial from a committed update with a subscription error.
+
 Only the typed Wails port adapters call generated bindings. Pages and reusable UI/pattern components do not import generated Wails code, and diagnostics excludes credentials, plugin-private JSON, process/session identifiers, executable paths, mutable backend objects, and raw internal errors.
 ## Required tests
 Vitest covers Wails ports and DTO mapping, independent module lifecycle/revision behavior, Settings and Processing draft behavior, reusable UI/layout/pattern accessibility and interaction contracts, and all five pages. Playwright covers deterministic mocked Wails workflows and responsive behavior at the supported floor and desktop viewports. `pnpm` test, browser, Svelte check, and production-build gates provide frontend evidence; Go tests, vet, and the Wails build verify the integration boundary.

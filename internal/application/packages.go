@@ -3,6 +3,7 @@ package application
 import (
 	"context"
 
+	"github.com/wzhqwq/vrcft-go/internal/pluginaccess"
 	"github.com/wzhqwq/vrcft-go/internal/plugins"
 )
 
@@ -15,6 +16,22 @@ func (a *Application) InstallPackage(ctx context.Context, id, path, digest strin
 		return ErrInvalidLifecycle
 	}
 	return owner.InstallPackage(ctx, id, path, digest, reuse)
+}
+
+// UpdatePackage reports whether the receipt changed independently of any
+// subsequent consumer synchronization error.
+func (a *Application) UpdatePackage(ctx context.Context, id, token, path, digest string, mode pluginaccess.Mode) (bool, error) {
+	if err := a.requireRunning(ctx); err != nil {
+		return false, err
+	}
+	owner, ok := a.plugins.(plugins.PackageManager)
+	if !ok {
+		return false, ErrInvalidLifecycle
+	}
+	if err := owner.UpdatePackage(ctx, id, token, path, digest, mode); err != nil {
+		return false, err
+	}
+	return true, a.syncEnabledPlugin(ctx, id)
 }
 
 func (a *Application) UninstallPackage(ctx context.Context, id, token string) error {

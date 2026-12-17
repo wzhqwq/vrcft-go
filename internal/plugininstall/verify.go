@@ -27,7 +27,7 @@ func (s *Store) Confirm(expected Receipt, mode pluginaccess.Mode) error {
 	if err != nil {
 		return err
 	}
-	return s.gate.Confirm(req)
+	return s.gateFor(expected).Confirm(req)
 }
 
 // Start checks the installed bytes again, including newly added libraries,
@@ -39,7 +39,7 @@ func (s *Store) Start(ctx context.Context, expected Receipt, mode pluginaccess.M
 	if err != nil {
 		return nil, err
 	}
-	return s.gate.Start(ctx, req)
+	return s.gateFor(expected).Start(ctx, req)
 }
 
 func (s *Store) verify(expected Receipt, mode pluginaccess.Mode) (pluginaccess.Request, error) {
@@ -51,7 +51,12 @@ func (s *Store) verify(expected Receipt, mode pluginaccess.Mode) (pluginaccess.R
 	if r != expected {
 		return empty, ErrChanged
 	}
-	path := filepath.Join(s.path(r.ID), "payload")
+	return s.verifyPayload(r, mode)
+}
+
+func (s *Store) verifyPayload(r Receipt, mode pluginaccess.Mode) (pluginaccess.Request, error) {
+	var empty pluginaccess.Request
+	path := filepath.Join(s.versionDir(r), "payload")
 	info, err := os.Lstat(path)
 	if err != nil || !info.IsDir() {
 		return empty, ErrChanged

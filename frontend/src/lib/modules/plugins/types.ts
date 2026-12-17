@@ -84,6 +84,7 @@ export interface PluginsModuleState {
 export interface PluginsModule {
   setRestrictedAccess?(pluginId: string, token: string): Promise<void>
   previewPackage?(): Promise<PackagePreviewWire>
+  updatePackage?(token: string, mode: 'restricted' | 'native'): Promise<string>
   installPackage?(token: string, reuse: boolean): Promise<boolean>
   uninstallPackage?(id: string, token: string): Promise<boolean>
   readonly state: PluginsModuleState

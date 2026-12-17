@@ -147,6 +147,12 @@ export function createPluginsModule(port: PluginsPort): PluginsModule {
       }).page
     },
     previewPackage: port.previewPackage ? () => port.previewPackage!() : undefined,
+    async updatePackage(token, mode) {
+      if (!port.updatePackage || disposed) return 'unchanged'
+      const result = await port.updatePackage(token, mode)
+      await refresh()
+      return result
+    },
     async installPackage(token, reuse) {
       if (!port.installPackage || disposed) return false
       const installed = await port.installPackage(token, reuse)

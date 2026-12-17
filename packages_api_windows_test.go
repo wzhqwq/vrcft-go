@@ -9,7 +9,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/wzhqwq/vrcft-go/internal/pluginaccess"
 	"github.com/wzhqwq/vrcft-go/internal/pluginpackage"
+	"github.com/wzhqwq/vrcft-go/internal/plugins"
 )
 
 type packageBackend struct {
@@ -22,6 +24,10 @@ func (b *packageBackend) InstallPackage(ctx context.Context, id, path, digest st
 	b.calls++
 	b.path = path
 	return nil
+}
+func (b *packageBackend) UpdatePackage(ctx context.Context, id, instance, path, digest string, mode pluginaccess.Mode) (bool, error) {
+	b.calls++
+	return instance == "old" && id == "sample" && mode == pluginaccess.Native && b.path == path, nil
 }
 func TestPackageSelectionIsPrivateAndSingleUse(t *testing.T) {
 	backend := &packageBackend{}
@@ -57,6 +63,19 @@ func TestPackageSelectionIsPrivateAndSingleUse(t *testing.T) {
 	if api.InstallPackage("unrelated", false) || !api.InstallPackage(preview.Token, false) || api.InstallPackage(preview.Token, false) || backend.calls != 1 || backend.path != path {
 		t.Fatal("install not bound to a single preview")
 	}
+	backend.snapshots = []plugins.RuntimeSnapshot{{ID: "sample", Version: "0.9.0", PluginSource: "local", NativeToken: "old", PackagePublisher: "First", SupportsRestricted: true, LoopbackUDP: 9015, State: plugins.StateDisabled}}
+	preview = api.PreviewPackage()
+	if preview.Current == nil || preview.Current.Publisher != "First" || preview.Current.LoopbackUDP != 9015 || api.InstallPackage(preview.Token, false) || api.UpdatePackage(preview.Token, "restricted") != "unchanged" || backend.calls != 1 {
+		t.Fatal("invalid replacement preview or confirmation", preview)
+	}
+	if api.UpdatePackage(preview.Token, "native") != "updated" || api.UpdatePackage(preview.Token, "native") != "unchanged" || backend.calls != 2 {
+		t.Fatal("update selection replay")
+	}
+	backend.snapshots[0].PluginSource = "builtin"
+	if api.PreviewPackage().Issue != "conflict" {
+		t.Fatal("builtin replacement allowed")
+	}
+	backend.snapshots = nil
 	preview = api.PreviewPackage()
 	api.packages.choose = func(context.Context) (string, error) { return "", nil }
 	if api.PreviewPackage().Token != "" || api.InstallPackage(preview.Token, false) {

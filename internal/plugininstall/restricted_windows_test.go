@@ -37,6 +37,13 @@ func (d relayDriver) Run(ctx context.Context, host pluginapi.Host) error {
 }
 
 func TestMain(m *testing.M) {
+	if os.Getenv("VRCFT_TEST_UPDATE") == "1" && os.Getenv(pluginruntime.PipeNameEnv) != "" {
+		v, err := os.ReadFile("version")
+		if err != nil || pluginruntime.Main(updateDriver{string(v)}) != nil {
+			os.Exit(27)
+		}
+		os.Exit(0)
+	}
 	if os.Getenv("VRCFT_UDP_PIPE") != "" {
 		if os.Getenv("VRCFT_SECRET_CANARY") != "" {
 			os.Exit(21)
@@ -172,6 +179,31 @@ func TestRestrictedPackageSession(t *testing.T) {
 	}
 	if !s.RestrictedAuthorized || s.NativeAuthorized {
 		t.Fatal(s)
+	}
+	// A different build of the same version must obtain a new restricted
+	// grant and reclaim the UDP port after the previous session stops.
+	if err = os.WriteFile(filepath.Join(dir, "build.txt"), []byte("second"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	next := filepath.Join(t.TempDir(), "second.zip")
+	updated, err := pluginpackage.Pack(dir, next, pluginpackage.Metadata{Mode: "restricted", UDPPort: uint16(addr.Port)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	previous := s
+	if err = m.UpdatePackage(ctx, "sample", s.NativeToken, next, updated.Digest, pluginaccess.Restricted); err != nil {
+		t.Fatal(err)
+	}
+	for {
+		s = m.List()[0]
+		if s.SessionID == previous.SessionID || s.NativeToken == previous.NativeToken || !s.RestrictedAuthorized || s.NativeAuthorized || ctx.Err() != nil || s.LastError != "" {
+			t.Fatalf("restricted replacement: %+v", s)
+		}
+		if s.State == plugins.StateRunning && s.DeviceStatus.State == pluginapi.DeviceReady {
+			break
+		}
+		sender.Write([]byte("tracking"))
+		time.Sleep(30 * time.Millisecond)
 	}
 	if err = m.SetNativeAccess(ctx, "sample", s.NativeToken, false); err != nil {
 		t.Fatal(err)
