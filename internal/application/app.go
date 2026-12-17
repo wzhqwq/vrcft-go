@@ -10,6 +10,7 @@ import (
 
 	"github.com/wzhqwq/vrcft-go/internal/avatar"
 	"github.com/wzhqwq/vrcft-go/internal/osc"
+	"github.com/wzhqwq/vrcft-go/internal/pluginaccess"
 	"github.com/wzhqwq/vrcft-go/internal/plugins"
 	"github.com/wzhqwq/vrcft-go/internal/processing"
 	"github.com/wzhqwq/vrcft-go/internal/tracking"
@@ -201,7 +202,9 @@ func productionApplicationDependencies() applicationDependencies {
 			if err != nil {
 				return nil, err
 			}
-			return plugins.NewManager(catalog, store, plugins.NewProcessLauncher(), sink, config.pluginOptions)
+			options := config.pluginOptions
+			options.NativeGate = pluginaccess.New(config.pluginStorePath + ".grants")
+			return plugins.NewManager(catalog, store, plugins.NewProcessLauncher(), sink, options)
 		},
 		newPipeline: func(config processing.Config) (framePipeline, error) {
 			return processing.NewPipeline(config)
@@ -235,16 +238,16 @@ func productionApplicationDependencies() applicationDependencies {
 			wall func() time.Time,
 		) (applicationCoordinator, error) {
 			return &coordinatorRunner{coordinator: &coordinator{
-				planner:   planner,
-				installer: installer,
-				pipeline:  pipeline,
-				consumers: newConsumerRegistry(),
+				planner:          planner,
+				installer:        installer,
+				pipeline:         pipeline,
+				consumers:        newConsumerRegistry(),
 				consumerCommands: make(chan consumerCommand),
 				pipelineCommands: make(chan pipelineCommand),
-				tracking:  trackingService,
-				runtime:   runtime,
-				status:    status,
-				clock:     newMonotonicClock(wall),
+				tracking:         trackingService,
+				runtime:          runtime,
+				status:           status,
+				clock:            newMonotonicClock(wall),
 			}}, nil
 		},
 		newTicker: func(interval time.Duration) applicationTicker {
@@ -588,6 +591,19 @@ func (a *Application) StopProcessingPreview(ctx context.Context, id uint64) erro
 		return ErrInvalidLifecycle
 	}
 	return runner.coordinator.removeConsumer(ctx, id)
+}
+
+func (a *Application) SetNativeAccess(ctx context.Context, id, token string, allow bool) error {
+	if err := a.requireRunning(ctx); err != nil {
+		return err
+	}
+	owner, ok := a.plugins.(interface {
+		SetNativeAccess(context.Context, string, string, bool) error
+	})
+	if !ok {
+		return ErrInvalidLifecycle
+	}
+	return owner.SetNativeAccess(ctx, id, token, allow)
 }
 
 // SetPluginEnabled changes the desired enabled state of one plugin while the

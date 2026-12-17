@@ -58,6 +58,9 @@ Initial module failures render no-data problem states, while later failures reta
 ## Performance constraints
 The UI renders bounded status snapshots rather than tracking frames, paginates plugin lists, and keeps module refreshes independent so one event does not trigger a global refresh.
 ## Security boundaries
+
+The plugin card displays the directory source, ID, version and native access warning before confirmation. Only a separate affirmative command grants native access. An opaque review identifier ties the command to the displayed record. The overview directs unapproved plugins to the full review.
+
 Only the typed Wails port adapters call generated bindings. Pages and reusable UI/pattern components do not import generated Wails code, and diagnostics excludes credentials, plugin-private JSON, process/session identifiers, executable paths, mutable backend objects, and raw internal errors.
 ## Required tests
 Vitest covers Wails ports and DTO mapping, independent module lifecycle/revision behavior, Settings and Processing draft behavior, reusable UI/layout/pattern accessibility and interaction contracts, and all five pages. Playwright covers deterministic mocked Wails workflows and responsive behavior at the supported floor and desktop viewports. `pnpm` test, browser, Svelte check, and production-build gates provide frontend evidence; Go tests, vet, and the Wails build verify the integration boundary.

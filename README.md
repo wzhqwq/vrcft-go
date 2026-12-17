@@ -21,6 +21,9 @@ Some bundled plugin work draws on community projects. In particular, the Steam L
 
 ## Get started on Windows
 
+Before a directory plugin can run, open **Plugins → Review permissions**. Check the source, ID and version. Choose **Allow native access and enable** only if you trust it with your files, network and devices. Existing enabled preferences are preserved while waiting. Disabling preserves permission. **Revoke access and disable** removes it. Changed files require another review.
+
+
 1. Build the desktop app with `./build/build-desktop.ps1` in PowerShell. The output is `build/bin/vrcft-go2.exe`, with the included plugins under `build/bin/plugins/`. You can also use `./build/build-desktop.ps1 -NSIS` to create an installer when NSIS is available. See [build instructions](build/README.md) for the artifact layout.
 2. Run the app. In **Settings**, check the Avatar OSC directory and, if needed, choose a fallback avatar configuration. Tracking settings take effect after restarting; the language choice applies immediately.
 3. If using Steam Link, enable its eye and face tracking sharing and OSC output in Steam Link / SteamVR. Match its output port to the plugin's `listenPort` (default `9015`), then enable **Steam Link** on the **Plugins** page. See the [Steam Link setup guide](plugins/steamlink/README.md) for details.

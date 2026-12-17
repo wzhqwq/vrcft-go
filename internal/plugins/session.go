@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/wzhqwq/vrcft-go/internal/ipc"
+	"github.com/wzhqwq/vrcft-go/internal/pluginaccess"
 	"github.com/wzhqwq/vrcft-go/pkg/pluginapi"
 	"github.com/wzhqwq/vrcft-go/pkg/protocol"
 )
@@ -38,6 +39,7 @@ type pluginSession interface {
 }
 
 type sessionDependencies struct {
+	permission       *nativePermission
 	credentials      func() (string, string, error)
 	listen           func(ipc.ServerConfig) (ipc.Listener, error)
 	launcher         ProcessLauncher
@@ -276,6 +278,15 @@ func (s *processSession) startAndWait() sessionResult {
 		result.Err = ErrInvalidEntrypoint
 		return result
 	}
+	var grant *pluginaccess.Session
+	if s.deps.permission != nil {
+		grant, err = s.deps.permission.start(s.ctx)
+		if err != nil {
+			result.Err = pluginaccess.ErrNotAuthorized
+			return result
+		}
+		defer grant.Close()
+	}
 	process, err := launcher.Start(s.ctx, ProcessSpec{
 		Executable: executable,
 		WorkingDir: workingDir,
@@ -286,6 +297,19 @@ func (s *processSession) startAndWait() sessionResult {
 		result.Err = err
 		result.Retryable = err != nil && retryableLaunchError(err)
 		return result
+	}
+	if grant != nil {
+		finished := make(chan struct{})
+		defer close(finished)
+		go func() {
+			select {
+			case <-finished:
+			case <-grant.Done():
+				// Use the session's bounded shutdown and kill fallback. A
+				// concurrent Disable must observe the same shutdown result.
+				s.cancel()
+			}
+		}()
 	}
 	if s.deps.onProcessStarted != nil {
 		s.deps.onProcessStarted(s.instanceID, process.PID())

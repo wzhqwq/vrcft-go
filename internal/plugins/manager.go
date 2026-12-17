@@ -10,10 +10,12 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/wzhqwq/vrcft-go/internal/pluginaccess"
 	"github.com/wzhqwq/vrcft-go/pkg/pluginapi"
 )
 
 type Options struct {
+	NativeGate       *pluginaccess.Gate
 	HandshakeTimeout time.Duration
 	HeartbeatTimeout time.Duration
 	GracefulTimeout  time.Duration
@@ -54,13 +56,14 @@ const (
 )
 
 type pluginManager struct {
-	catalog   Catalog
-	store     Store
-	launcher  ProcessLauncher
-	frameSink FrameSink
-	options   Options
-	deps      managerDependencies
-	events    *eventHub
+	permissions map[string]*nativePermission
+	catalog     Catalog
+	store       Store
+	launcher    ProcessLauncher
+	frameSink   FrameSink
+	options     Options
+	deps        managerDependencies
+	events      *eventHub
 
 	mu          sync.RWMutex
 	lifecycle   managerLifecycle
@@ -214,6 +217,7 @@ func (m *pluginManager) Start(ctx context.Context) error {
 		}
 	}
 
+	permissions := make(map[string]*nativePermission)
 	supervisors := make(map[string]pluginSupervisor, len(ids))
 	admissions := make(map[string]chan struct{}, len(ids))
 	for _, id := range ids {
@@ -225,7 +229,12 @@ func (m *pluginManager) Start(ctx context.Context) error {
 		plugin := installed[id]
 		preference := settings.Plugins[id]
 		preference.Config = preference.Config.Clone()
-		supervisor, err := m.deps.newSupervisor(m.supervisorConfig(plugin, preference))
+		if m.options.NativeGate != nil {
+			permissions[id] = newNativePermission(m.options.NativeGate, plugin, preference.InstalledAt)
+			preference.Enabled = preference.Enabled && permissions[id].authorized
+		}
+		config := m.permissionSupervisorConfig(plugin, preference, permissions[id])
+		supervisor, err := m.deps.newSupervisor(config)
 		if err != nil {
 			rollbackErr := closePluginSupervisors(supervisors)
 			m.finishFailedStart(startDone)
@@ -252,6 +261,7 @@ func (m *pluginManager) Start(ctx context.Context) error {
 		}
 		return ErrManagerClosed
 	}
+	m.permissions = permissions
 	m.supervisors = supervisors
 	m.admissions = admissions
 	m.ids = append([]string(nil), ids...)
@@ -286,6 +296,10 @@ func (m *pluginManager) supervisorConfig(
 	plugin InstalledPlugin,
 	preference PluginPreference,
 ) pluginSupervisorConfig {
+	return m.permissionSupervisorConfig(plugin, preference, nil)
+}
+
+func (m *pluginManager) permissionSupervisorConfig(plugin InstalledPlugin, preference PluginPreference, permission *nativePermission) pluginSupervisorConfig {
 	id := plugin.Manifest.ID
 	// PublishLog is called only by this plugin's serialized supervisor loop.
 	// That loop owns the instance and pending-loss state, preserving exact-next
@@ -312,6 +326,7 @@ func (m *pluginManager) supervisorConfig(
 				KillTimeout:      m.options.KillTimeout,
 				ControlCapacity:  m.options.ControlCapacity,
 			}, sessionDependencies{
+				permission:       permission,
 				launcher:         m.launcher,
 				frameSink:        m.frameSink,
 				onProcessStarted: callbacks.ProcessStarted,
@@ -402,7 +417,7 @@ func (m *pluginManager) List() []RuntimeSnapshot {
 	m.mu.RUnlock()
 	snapshots := make([]RuntimeSnapshot, len(ids))
 	for index, supervisor := range supervisors {
-		snapshots[index] = overlayPreference(supervisor.Snapshot(), preferences[index])
+		snapshots[index] = m.permissions[ids[index]].overlay(overlayPreference(supervisor.Snapshot(), preferences[index]))
 	}
 	return snapshots
 }
@@ -415,7 +430,7 @@ func (m *pluginManager) Get(id string) (RuntimeSnapshot, bool) {
 	if !exists {
 		return RuntimeSnapshot{}, false
 	}
-	return overlayPreference(supervisor.Snapshot(), preference), true
+	return m.permissions[id].overlay(overlayPreference(supervisor.Snapshot(), preference)), true
 }
 
 func (m *pluginManager) PluginConfig(id string) (pluginapi.Config, bool) {
@@ -438,6 +453,15 @@ func overlayPreference(snapshot RuntimeSnapshot, preference PluginPreference) Ru
 }
 
 func (m *pluginManager) Enable(ctx context.Context, id string) error {
+	if m.options.NativeGate != nil {
+		s, ok := m.Get(id)
+		if !ok {
+			return ErrUnknownPlugin
+		}
+		if !s.NativeAuthorized {
+			return pluginaccess.ErrNotAuthorized
+		}
+	}
 	return m.updateEnabled(ctx, id, true, supervisorEnable)
 }
 

@@ -27,6 +27,7 @@ export interface RuntimePort {
 export interface PluginsPort {
   list(): Promise<PluginListWire>
   setEnabled(pluginId: string, enabled: boolean): Promise<PluginMutationWire>
+  setNativeAccess?(pluginId: string, token: string, allow: boolean): Promise<PluginMutationWire>
   onChanged(listener: (value: unknown) => void): Stop
 }
 

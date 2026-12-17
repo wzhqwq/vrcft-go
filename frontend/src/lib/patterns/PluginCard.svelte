@@ -1,6 +1,6 @@
 <script lang="ts">
   import {Switch} from 'bits-ui';
-  import {Badge, Tooltip} from '../components/ui/index.js';
+  import {Badge, Button, Dialog, Tooltip} from '../components/ui/index.js';
   import {Inline} from '../components/layout/index.js';
   import DetailList from './DetailList.svelte';
   import ProblemBanner from './ProblemBanner.svelte';
@@ -15,11 +15,14 @@
     state?: string; capabilities?: readonly string[]; frameRate?: number; restartCount?: number;
 	deviceStatus?: {state: string; message?: string};
 	troubleshooting?: {readonly 'en-US': readonly string[]; readonly 'zh-CN': readonly string[]};
+    nativeToken?: string; nativeAuthorized?: boolean; nativeUnavailable?: boolean; pluginSource?: string; version?: string;
+    onAccess?: (token: string, allow: boolean) => void;
     loading?: boolean; error?: string; problem?: ProblemView;
     onCommand?: (command: PluginCardCommand) => void;
     onCopyDiagnostic?: (text: string) => void;
   };
-  let {id, name, description, enabled, active = false, state = '', capabilities = [], frameRate = 0,
+  let {nativeToken, nativeAuthorized, nativeUnavailable, pluginSource, version, onAccess,
+    id, name, description, enabled, active = false, state = '', capabilities = [], frameRate = 0,
 	deviceStatus, troubleshooting, restartCount = 0, loading = false, error, problem, onCommand, onCopyDiagnostic}: Props = $props();
   const titleId = $props.id();
   const pendingId = `${titleId}-pending`;
@@ -43,7 +46,9 @@
     <div class="flex shrink-0 items-center gap-2">
 	  {#if deviceUnavailable}<Badge label={deviceLabel} tone="warning" />{/if}
       <Badge label={active ? copy.state.active : copy.state.inactive} tone={active ? 'success' : 'neutral'} />
-      {#if onCommand}
+      {#if nativeToken && !nativeAuthorized && !enabled}
+        <Badge label={copy.state.disabled} />
+      {:else if onCommand}
         <Tooltip content={copy.pluginCard.enable(name)}>
           {#snippet trigger(props)}
             <Switch.Root
@@ -69,6 +74,27 @@
     <Inline gap="sm">{#each capabilities as capability (capability)}<Badge label={capability} />{/each}</Inline>
   </div>
   <DetailList items={details} />
+  {#if nativeToken && onAccess}
+    {#key nativeToken}
+      {@const token = nativeToken}
+      {@const source = pluginSource === 'dev' ? copy.pluginCard.dev : copy.pluginCard.builtin}
+      <div class="grid gap-2 border-t border-border pt-3 text-sm">
+        <span class="text-text-muted">{source} · {version}</span>
+        {#if nativeAuthorized}
+          <span>{copy.pluginCard.native}</span>
+          <Button label={copy.pluginCard.revoke} disabled={loading} onclick={() => onAccess?.(token, false)} />
+        {:else if nativeUnavailable}
+          <p class="text-warning">{copy.pluginCard.unavailable}</p>
+        {:else}
+          {#if enabled}<p class="text-warning">{copy.pluginCard.waiting}</p>{/if}
+          <Dialog triggerLabel={copy.pluginCard.review} title={name} description={copy.pluginCard.risk}>
+            <p class="break-all text-sm">{source} · {id} · {version}</p>
+            <Button label={copy.pluginCard.allow} disabled={loading} onclick={() => onAccess?.(token, true)} />
+          </Dialog>
+        {/if}
+      </div>
+    {/key}
+  {/if}
   {#if problem}
     <ProblemBanner title={problem.title} detail={problem.detail} tone={problem.tone} diagnosticCode={problem.code} {onCopyDiagnostic} />
   {:else if error}

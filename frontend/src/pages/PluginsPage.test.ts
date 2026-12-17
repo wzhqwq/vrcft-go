@@ -31,6 +31,7 @@ function state(overrides: Partial<PluginsModuleState> = {}): PluginsModuleState 
 
 function fixture(initial = state()) {
   const commands = {
+    setNativeAccess: vi.fn(async () => {}),
     setQuery: vi.fn<(query: string) => void>(),
     setFilter: vi.fn<(filter: PluginFilter) => void>(),
     setPage: vi.fn<(page: number) => void>(),
@@ -40,6 +41,17 @@ function fixture(initial = state()) {
 }
 
 describe('PluginsPage', () => {
+  it('waits for separate consent before enabling a migrated directory plugin', async () => {
+    const eye = plugin('eye', {nativeToken: 'reviewed', pluginSource: 'dev', state: 'disabled', active: false})
+    const injected = fixture(state({visiblePlugins: [eye]}))
+    render(PluginsPage, {props: {plugins: injected.module}})
+    await fireEvent.click(screen.getByRole('button', {name: '查看运行权限'}))
+    expect(screen.getByRole('dialog')).toHaveTextContent('开发目录')
+    expect(injected.commands.setEnabled).not.toHaveBeenCalled()
+    expect(injected.commands.setNativeAccess).not.toHaveBeenCalled()
+    await fireEvent.click(screen.getByRole('button', {name: '允许原生运行并启用'}))
+    expect(injected.commands.setNativeAccess).toHaveBeenCalledWith('eye', 'reviewed', true)
+  })
   it('forwards search, changes only new filters, and honours both pagination ends', async () => {
     const injected = fixture()
     render(PluginsPage, {props: {plugins: injected.module}})

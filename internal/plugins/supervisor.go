@@ -7,6 +7,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/wzhqwq/vrcft-go/internal/pluginaccess"
 	"github.com/wzhqwq/vrcft-go/pkg/pluginapi"
 )
 
@@ -880,6 +881,13 @@ func (s *serializedPluginSupervisor) handleSessionResult(
 	if result.Err == nil {
 		state.snapshot.State = StateStopped
 		state.snapshot.LastError = ""
+		s.publish(state)
+		return
+	}
+	if errors.Is(result.Err, pluginaccess.ErrNotAuthorized) {
+		state.snapshot.State = StateStopped
+		state.snapshot.LastError = ""
+		state.snapshot.NextRestartAt = time.Time{}
 		s.publish(state)
 		return
 	}

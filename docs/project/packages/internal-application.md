@@ -3,7 +3,7 @@ id: internal-application
 kind: go-package
 path: internal/application
 milestone: M6
-depends_on: [internal-plugins, internal-tracking, internal-processing, internal-evaluator, internal-osc, internal-avatar]
+depends_on: [internal-pluginaccess, internal-plugins, internal-tracking, internal-processing, internal-evaluator, internal-osc, internal-avatar]
 checks:
   - id: package-tests
     description: Application composition tests pass
@@ -76,6 +76,9 @@ Construction rejects invalid configuration without starting work. Plan-control f
 ## Performance constraints
 The coordinator keeps only latest values and performs no unbounded queueing or frame history; component hot-path algorithms remain component-owned.
 ## Security boundaries
+
+Production constructs a shared plugin grant store beside the plugin preferences file. Native approval and revocation require a running application. Builtin and development directories share the same policy.
+
 Configuration and component errors are sanitized at their owning boundaries. Status and plugin snapshots exclude tracking payloads, plugin-private configuration, credentials, process handles, and transport buffers. `PluginConfig` is the one explicit owned internal read of the user's non-credential plugin JSON; the root applies the Wails allowlist, size limit, cloning, and sanitized Problem mapping.
 ## Required tests
 Composition tests cover passive validation, explicit construction, plan installation, plugin controls, generation fencing, lifecycle rollback, bounded status, frame scheduling, owned plugin reads, running-only mutations, and latest-only subscription cancellation. `TestValidateConfigChecksWithoutConstructingApplication`, `TestApplicationPluginMutationsRequireRunningLifecycle`, `TestApplicationPluginSubscriptionPublishesInitialLatestOwnedSnapshots`, and `TestApplicationAvatarAwareOSCEndToEnd` are explicit evidence; the package race suite exercises lifecycle, coordinator, and subscription ownership.

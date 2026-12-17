@@ -98,13 +98,13 @@ export function createPluginsModule(port: PluginsPort): PluginsModule {
     }
   }
 
-  const setEnabled = (pluginId: string, enabled: boolean): Promise<void> => {
+  const mutate = (pluginId: string, enabled: boolean, token?: string): Promise<void> => {
     const current = operations.get(pluginId)
     if (current !== undefined) return current
 
     data.pendingIds = [...data.pendingIds, pluginId]
     data.commandProblems = data.commandProblems.filter(([id]) => id !== pluginId)
-    const operation = performSetEnabled(pluginId, enabled)
+    const operation = performMutation(pluginId, enabled, token)
     operations.set(pluginId, operation)
     return operation
   }
@@ -146,14 +146,18 @@ export function createPluginsModule(port: PluginsPort): PluginsModule {
         query: data.queryText, filter: data.filter, page, pageSize: 24,
       }).page
     },
-    setEnabled,
+    setEnabled: (id, enabled) => mutate(id, enabled),
+    setNativeAccess: (id, token, allow) => mutate(id, allow, token),
   }
 
   return module
 
-  async function performSetEnabled(pluginId: string, enabled: boolean): Promise<void> {
+  async function performMutation(pluginId: string, enabled: boolean, token?: string): Promise<void> {
     try {
-      const result = await port.setEnabled(pluginId, enabled)
+      if (token !== undefined && !port.setNativeAccess) throw new Error('Native access unavailable')
+      const result = token === undefined
+        ? await port.setEnabled(pluginId, enabled)
+        : await port.setNativeAccess!(pluginId, token, enabled)
       if (disposed) return
 
       if (result.pluginId !== pluginId || !isSafeRevision(result.revision)) {
@@ -161,6 +165,7 @@ export function createPluginsModule(port: PluginsPort): PluginsModule {
         return
       }
       if (result.problem != null) {
+        if (token !== undefined) await refresh()
         setCommandProblem(pluginId, freezeProblem(presentProblem(result.problem)))
         return
       }

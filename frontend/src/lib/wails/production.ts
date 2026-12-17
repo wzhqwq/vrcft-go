@@ -1,5 +1,5 @@
 import {EventsOn} from '../../../wailsjs/runtime/runtime'
-import {List, SetEnabled} from '../../../wailsjs/go/main/PluginsAPI'
+import {List, SetEnabled, SetNativeAccess} from '../../../wailsjs/go/main/PluginsAPI'
 import {GetStatus, GetDiagnostics, ReportFrontendError} from '../../../wailsjs/go/main/RuntimeAPI'
 import {Get, Save, Validate, GetProcessing, ValidateProcessing, SaveProcessing, StartProcessingPreview, UpdateProcessingPreview, StopProcessingPreview} from '../../../wailsjs/go/main/SettingsAPI'
 
@@ -26,6 +26,9 @@ export function productionPorts(): WailsPorts {
     plugins: {
       list() {
         return List() as Promise<PluginListWire>
+      },
+      setNativeAccess(pluginId, token, allow) {
+        return SetNativeAccess(pluginId, token, allow) as Promise<PluginMutationWire>
       },
       setEnabled(pluginId, enabled) {
         return SetEnabled(pluginId, enabled) as Promise<PluginMutationWire>

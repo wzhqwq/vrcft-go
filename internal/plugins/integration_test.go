@@ -4,6 +4,7 @@ package plugins
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -17,6 +18,7 @@ import (
 	"golang.org/x/sys/windows"
 
 	"github.com/wzhqwq/vrcft-go/internal/ipc"
+	"github.com/wzhqwq/vrcft-go/internal/pluginaccess"
 	"github.com/wzhqwq/vrcft-go/pkg/pluginapi"
 	"github.com/wzhqwq/vrcft-go/pkg/pluginruntime"
 	"github.com/wzhqwq/vrcft-go/pkg/protocol"
@@ -34,6 +36,80 @@ func TestPluginHelperProcess(t *testing.T) {
 		return
 	}
 	os.Exit(runHelperPlugin())
+}
+
+func gatedWindowsHarness(t *testing.T, behavior string) *windowsIntegrationHarness {
+	h := newWindowsIntegrationHarness(t, behavior, 3)
+	m := h.manager.(*pluginManager)
+	p := m.catalog.(*managerTestCatalog).plugins[0]
+	data, err := json.Marshal(p.Manifest)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = os.WriteFile(filepath.Join(p.RootDir, "manifest.json"), data, 0600); err != nil {
+		t.Fatal(err)
+	}
+	m.options.NativeGate = pluginaccess.New(t.TempDir())
+	return h
+}
+
+func TestWindowsNativeCrashRechecksFiles(t *testing.T) {
+	h := gatedWindowsHarness(t, "crash")
+	m := h.manager.(*pluginManager)
+	m.options.Restart.InitialBackoff = time.Second
+	m.options.Restart.MaxBackoff = time.Second
+	if err := m.Start(h.ctx); err != nil {
+		t.Fatal(err)
+	}
+	if err := m.SetNativeAccess(h.ctx, integrationPluginID, m.List()[0].NativeToken, true); err != nil {
+		t.Fatal(err)
+	}
+	h.waitSnapshot(func(s RuntimeSnapshot) bool { return s.State == StateBackoff })
+	path := filepath.Join(m.catalog.(*managerTestCatalog).plugins[0].RootDir, "added.dll")
+	if err := os.WriteFile(path, []byte("new"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	h.waitSnapshot(func(s RuntimeSnapshot) bool { return s.State == StateStopped && !s.NativeAuthorized })
+	if got := h.launcher.startCount(); got != 1 {
+		t.Fatalf("started %d processes", got)
+	}
+}
+
+func TestWindowsNativeAccessLifecycle(t *testing.T) {
+	h := gatedWindowsHarness(t, "normal")
+	m := h.manager.(*pluginManager)
+	p := m.catalog.(*managerTestCatalog).plugins[0]
+	var err error
+	if err = m.Start(h.ctx); err != nil {
+		t.Fatal(err)
+	}
+	id := p.Manifest.ID
+	authorize := func() {
+		if err := m.SetNativeAccess(h.ctx, id, m.List()[0].NativeToken, true); err != nil {
+			t.Fatal(err)
+		}
+		h.waitSnapshot(func(s RuntimeSnapshot) bool { return s.State == StateRunning && s.NativeAuthorized })
+	}
+	authorize()
+	if err = m.Disable(h.ctx, id); err != nil {
+		t.Fatal("disable", err)
+	}
+	if err = m.Enable(h.ctx, id); err != nil {
+		t.Fatal(err)
+	}
+	h.waitSnapshot(func(s RuntimeSnapshot) bool { return s.State == StateRunning })
+	if err = os.WriteFile(filepath.Join(p.RootDir, "changed.dll"), []byte("changed"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err = m.Restart(h.ctx, id); err != nil {
+		t.Fatal("restart", err)
+	}
+	h.waitSnapshot(func(s RuntimeSnapshot) bool { return s.State == StateStopped && !s.NativeAuthorized && s.PID == 0 })
+	authorize()
+	if err = m.SetNativeAccess(h.ctx, id, m.List()[0].NativeToken, false); err != nil {
+		t.Fatal("revoke", err)
+	}
+	h.waitSnapshot(func(s RuntimeSnapshot) bool { return s.State == StateDisabled && !s.NativeAuthorized && s.PID == 0 })
 }
 
 func TestWindowsPluginIntegrationHappyPath(t *testing.T) {

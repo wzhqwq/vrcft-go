@@ -34,7 +34,7 @@ type pluginCommandGate struct {
 }
 
 // PluginsAPI is the Wails-safe plugin operations surface. The backend and all
-// lifecycle/event seams stay package-private so only the four approved methods
+// lifecycle/event seams stay package-private so only the approved methods
 // are bound.
 type PluginsAPI struct {
 	store *moduleStore[[]PluginDTO]
@@ -105,6 +105,30 @@ func (api *PluginsAPI) GetConfig(pluginID string) PluginConfigResponse {
 		ConfigRevision: config.Revision,
 		Data:           string(append([]byte(nil), config.Data...)),
 	}
+}
+
+// SetNativeAccess confirms the exact catalog entry displayed by the UI or revokes it.
+func (api *PluginsAPI) SetNativeAccess(pluginID, token string, allow bool) PluginMutationResponse {
+	if err := validatePublicPluginID(pluginID); err != nil {
+		return api.invalidPluginMutationInput(err)
+	}
+	command, err := api.admit(pluginID)
+	if err != nil {
+		return api.pluginMutationFailure(pluginID, err, 0)
+	}
+	defer command.release()
+	owner, ok := command.backend.(interface {
+		SetNativeAccess(context.Context, string, string, bool) error
+	})
+	if !ok || token == "" || len(token) > 64 {
+		return api.pluginMutationFailure(pluginID, plugins.ErrInvalidState, 0)
+	}
+	err = owner.SetNativeAccess(command.ctx, pluginID, token, allow)
+	envelope := api.refreshBackend(command.backend, command.generation, false)
+	if err != nil {
+		return api.pluginMutationFailure(pluginID, api.commandError(command, err), 0)
+	}
+	return pluginMutationResponse(envelope, pluginID, nil)
 }
 
 // SetEnabled changes a plugin's durable desired state. Equal desired state is

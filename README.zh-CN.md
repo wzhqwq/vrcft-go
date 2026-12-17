@@ -21,6 +21,9 @@ VRCFaceTracking-Go 是对 [VRCFaceTracking](https://github.com/benaclejames/VRCF
 
 ## Windows 上手
 
+首次运行目录插件时，在“插件”页点击**查看运行权限**，核对来源、ID 和版本。原生插件可以用你的账户权限访问文件、网络和设备。信任来源后再选择**允许原生运行并启用**。升级后会保留原来的启用偏好，等待授权后启动。普通停用保留授权，选择**撤销授权并停用**可移除授权。插件文件变更后需重新确认。
+
+
 1. 在 PowerShell 中运行 `./build/build-desktop.ps1` 构建桌面应用。生成的程序位于 `build/bin/vrcft-go2.exe`，内置 Steam Link 插件位于 `build/bin/plugins/steamlink/`。如已安装 NSIS，也可以运行 `./build/build-desktop.ps1 -NSIS` 制作安装包。产物目录详见[构建说明](build/README.md)。
 2. 启动应用，在“设置”中检查 Avatar OSC 目录，必要时指定备用 Avatar 配置。追踪设置在重启后生效；语言选择立即生效。
 3. 如使用 Steam Link，请在 Steam Link / SteamVR 中开启眼部、面部追踪共享及 OSC 输出，将输出端口设为插件的 `listenPort`（默认 `9015`），然后在“插件”页启用 **Steam Link**。具体操作见 [Steam Link 设置说明](plugins/steamlink/README.md)。

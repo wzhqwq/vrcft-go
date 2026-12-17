@@ -27,6 +27,7 @@ export function createPluginsFixture(initial: PluginsModuleState, commands: Plug
     start: async () => {},
     refresh: async () => {},
     dispose: () => {},
+    setNativeAccess: async () => {},
     ...commands,
   }
 

@@ -143,25 +143,8 @@ func (g *Gate) Start(parent context.Context, r Request) (*Session, error) {
 	if err := parent.Err(); err != nil {
 		return nil, err
 	}
-	f, err := os.Open(g.path(r.PluginID))
-	if errors.Is(err, os.ErrNotExist) {
-		return nil, ErrNotAuthorized
-	}
-	if err != nil {
+	if err := g.check(r); err != nil {
 		return nil, err
-	}
-	defer f.Close()
-	// Exact canonical bytes reject truncated, duplicated, and unknown fields.
-	want, err := json.Marshal(r)
-	if err != nil {
-		return nil, err
-	}
-	got, err := io.ReadAll(io.LimitReader(f, int64(len(want)+1)))
-	if err != nil {
-		return nil, err
-	}
-	if !bytes.Equal(want, got) {
-		return nil, ErrNotAuthorized
 	}
 	if old := g.active[r.PluginID]; old != nil && old.Err() == nil {
 		return nil, errors.New("plugin session already active")
@@ -177,4 +160,38 @@ func (g *Gate) Start(parent context.Context, r Request) (*Session, error) {
 		}
 	})
 	return s, nil
+}
+
+// Check reports whether the persisted grant matches, without opening a session.
+func (g *Gate) Check(r Request) error {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if !r.valid() || !filepath.IsAbs(g.dir) || g.blocked[r.PluginID] {
+		return ErrNotAuthorized
+	}
+	return g.check(r)
+}
+
+func (g *Gate) check(r Request) error {
+	f, err := os.Open(g.path(r.PluginID))
+	if errors.Is(err, os.ErrNotExist) {
+		return ErrNotAuthorized
+	}
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	// Exact canonical bytes reject truncated, duplicated, and unknown fields.
+	want, err := json.Marshal(r)
+	if err != nil {
+		return err
+	}
+	got, err := io.ReadAll(io.LimitReader(f, int64(len(want)+1)))
+	if err != nil {
+		return err
+	}
+	if !bytes.Equal(want, got) {
+		return ErrNotAuthorized
+	}
+	return nil
 }

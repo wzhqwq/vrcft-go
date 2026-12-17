@@ -1,0 +1,186 @@
+package plugins
+
+import (
+	"context"
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"io/fs"
+	"os"
+	"reflect"
+	"sync"
+	"time"
+
+	"github.com/wzhqwq/vrcft-go/internal/pluginaccess"
+)
+
+// Native directory plugins predate package metadata. Bind consent to every
+// regular file, including dependencies, and to this catalog installation.
+type nativePermission struct {
+	mu         sync.Mutex
+	gate       *pluginaccess.Gate
+	plugin     InstalledPlugin
+	request    pluginaccess.Request
+	token      string
+	authorized bool
+}
+
+func newNativePermission(gate *pluginaccess.Gate, p InstalledPlugin, installed time.Time) *nativePermission {
+	identity := fmt.Sprintf("%s\x00%s\x00%d", p.Source, p.RootDir, installed.UnixNano())
+	r := &nativePermission{gate: gate, plugin: p, request: pluginaccess.Request{
+		PluginID: p.Manifest.ID, Installation: fmt.Sprintf("%x", sha256.Sum256([]byte(identity))), Mode: pluginaccess.Native,
+	}}
+	r.refresh()
+	r.authorized = gate.Check(r.request) == nil
+	return r
+}
+
+func directoryDigest(p InstalledPlugin) ([32]byte, error) {
+	var empty [32]byte
+	info, err := os.Lstat(p.RootDir)
+	if err != nil || !info.IsDir() {
+		return empty, pluginaccess.ErrNotAuthorized
+	}
+	root, err := os.OpenRoot(p.RootDir)
+	if err != nil {
+		return empty, err
+	}
+	defer root.Close()
+	files := map[string][32]byte{}
+	var total int64
+	err = fs.WalkDir(root.FS(), ".", func(name string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.IsDir() {
+			return nil
+		}
+		info, err := d.Info()
+		if err != nil || !info.Mode().IsRegular() || len(files) >= 256 || info.Size() > 128<<20 {
+			return pluginaccess.ErrNotAuthorized
+		}
+		total += info.Size()
+		if total > 256<<20 {
+			return pluginaccess.ErrNotAuthorized
+		}
+		f, err := root.FS().Open(name)
+		if err != nil {
+			return err
+		}
+		defer f.Close()
+		h := sha256.New()
+		reader := io.TeeReader(io.LimitReader(f, info.Size()+1), h)
+		if name == "manifest.json" {
+			if info.Size() > 64<<10 {
+				return pluginaccess.ErrNotAuthorized
+			}
+			data, err := io.ReadAll(reader)
+			var manifest Manifest
+			if err != nil || int64(len(data)) != info.Size() || json.Unmarshal(data, &manifest) != nil || !reflect.DeepEqual(manifest, p.Manifest) {
+				return pluginaccess.ErrNotAuthorized
+			}
+		} else if n, err := io.Copy(io.Discard, reader); err != nil || n != info.Size() {
+			return pluginaccess.ErrNotAuthorized
+		}
+		files[name] = [32]byte(h.Sum(nil))
+		return nil
+	})
+	if err != nil {
+		return empty, err
+	}
+	if _, ok := files["manifest.json"]; !ok {
+		return empty, pluginaccess.ErrNotAuthorized
+	}
+	if _, err := resolveEntrypoint(p.RootDir, p.Manifest.Entrypoint); err != nil {
+		return empty, err
+	}
+	data, err := json.Marshal(files)
+	return sha256.Sum256(data), err
+}
+
+func (r *nativePermission) refresh() bool {
+	digest, err := directoryDigest(r.plugin)
+	if digest != r.request.Digest || err != nil || r.token == "" {
+		r.request.Digest = digest
+		r.authorized = false
+		r.token = rand.Text()
+	}
+	return err == nil
+}
+
+func (r *nativePermission) overlay(s RuntimeSnapshot) RuntimeSnapshot {
+	if r == nil {
+		return s
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	s.NativeToken = r.token
+	s.NativeAuthorized = r.authorized
+	s.PluginSource = string(r.plugin.Source)
+	s.NativeUnavailable = r.request.Digest == [32]byte{}
+	return s
+}
+
+func (r *nativePermission) start(ctx context.Context) (*pluginaccess.Session, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if !r.refresh() || !r.authorized {
+		return nil, pluginaccess.ErrNotAuthorized
+	}
+	session, err := r.gate.Start(ctx, r.request)
+	if err != nil && ctx.Err() == nil {
+		r.authorized = false
+		r.token = rand.Text()
+	}
+	return session, err
+}
+
+func (r *nativePermission) change(token string, allow bool) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if token != r.token {
+		return pluginaccess.ErrNotAuthorized
+	}
+	if allow {
+		if r.authorized || !r.refresh() || token != r.token {
+			return pluginaccess.ErrNotAuthorized
+		}
+		if err := r.gate.Confirm(r.request); err != nil {
+			return err
+		}
+		r.authorized = true
+	} else {
+		r.authorized = false
+		if err := r.gate.Revoke(r.request.PluginID); err != nil {
+			return err
+		}
+	}
+	r.token = rand.Text()
+	return nil
+}
+
+func (m *pluginManager) SetNativeAccess(ctx context.Context, id, token string, allow bool) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if _, err := m.controlTarget(id); err != nil {
+		return err
+	}
+	r := m.permissions[id]
+	if r == nil {
+		return ErrInvalidState
+	}
+	if err := r.change(token, allow); err != nil {
+		if !allow && !errors.Is(err, pluginaccess.ErrNotAuthorized) {
+			return errors.Join(err, m.Disable(ctx, id))
+		}
+		return err
+	}
+	if allow {
+		return m.Enable(ctx, id)
+	}
+	return m.Disable(ctx, id)
+}

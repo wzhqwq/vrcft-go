@@ -42,6 +42,10 @@ export const copy = {
     },
   },
   pluginCard: {
+    review: 'Review permissions', allow: 'Allow native access and enable', revoke: 'Revoke access and disable',
+    native: 'Native access granted', waiting: 'Startup paused for approval', builtin: 'Built-in directory', dev: 'Development directory',
+    unavailable: 'Cannot verify plugin files. Check the plugin directory and restart the app.',
+    risk: 'This directory plugin runs in native mode with your account’s access to files, networks and devices. Allow only sources you trust. Disabling preserves permission. Revoking blocks future starts and cannot undo past access.',
     enable: (name: string) => `Enable ${name}`, capabilities: (name: string) => `${name} capabilities`,
     pending: 'Updating this plugin.', lifecycle: 'Lifecycle', frameRate: 'Frame rate', restarts: 'Restarts',
     error: 'Plugin notice', important: 'Plugins needing attention',

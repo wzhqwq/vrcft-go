@@ -78,6 +78,7 @@
             {#each plugins.state.visiblePlugins as plugin (plugin.id)}
               <PluginCard {...plugin} loading={plugins.state.pendingIds.has(plugin.id)}
                 error={plugin.lastError} problem={plugins.state.problems.get(plugin.id)}
+                onAccess={(token, allow) => { void plugins.setNativeAccess(plugin.id, token, allow) }}
                 onCommand={({pluginId, enabled}) => { void plugins.setEnabled(pluginId, enabled) }}
                 onCopyDiagnostic={copyText} />
             {/each}

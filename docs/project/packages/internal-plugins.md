@@ -3,7 +3,7 @@ id: internal-plugins
 kind: go-package
 path: internal/plugins
 milestone: M2
-depends_on: [internal-ipc, pkg-protocol, pkg-trackingmodel]
+depends_on: [internal-pluginaccess, internal-ipc, pkg-protocol, pkg-trackingmodel]
 checks:
   - id: package-tests
     description: Plugin manager package tests pass
@@ -116,13 +116,16 @@ Manifest, catalog, authentication, protocol, descriptor, heartbeat, and process 
 Catalog scanning is deterministic. Control and event queues are bounded, a slow event subscriber cannot block sessions, and frames avoid both event retention and an extra manager queue.
 
 ## Security boundaries
+
+The desktop manager supplies a native authorization gate. Directory plugins use the canonical root, source, installation timestamp, manifest and all regular file contents. Each scan issues a new review identifier. Confirmation and every process start recheck the files. An unapproved enabled preference is preserved while the supervisor waits. Revocation cancels the session and uses bounded shutdown. Directory grants do not isolate native code or guarantee termination of independently spawned descendants.
+
 Catalog entries and executable paths must remain within validated roots. Manifests and settings use strict, size-bounded decoding; settings are written with secure temporary permissions and atomic replacement. Each launch injects a fresh local endpoint and session token, validates authentication and descriptor/protocol compatibility before readiness, and keeps token and configuration contents out of public error text.
 
 ## Required tests
 Executable package and race tests cover manifest and builtin/dev catalog validation, Lip-only manifest and Host negotiation, Host handshake phases and secret redaction, direct FrameSink delivery with identity and generation, absence of frame events, bounded event behavior, finite supervisor restart, and process/session shutdown. `integration_test.go` is Windows-only real-process evidence for named pipes, handshake, controls, telemetry, cleanup, crashes, and bounded restart.
 
 ## Known gaps
-No `internal/plugins` runtime implementation gap remains. M6 Application wiring now consumes the generation-bearing `FrameSink` and lifecycle state without moving plugin supervision or session ownership into Application. The distribution ecosystem—installer APIs, package acquisition, updates, signing, and marketplace policy—and any numeric Lip/Expression-to-Lip contract remain deferred until product requirements define them.
+The live manager currently handles directory plugins. Managed ZIP activation, restricted execution, updates and recovery remain pending.
 
 ## Completion definition
 Builtin and development plugins can be discovered and independently supervised as authenticated, bounded Host sessions; persistent preferences survive restart, session state does not, direct generation-bearing frames reach tracking, and crashes stop after the configured finite restart budget.

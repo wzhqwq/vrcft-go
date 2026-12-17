@@ -11,6 +11,10 @@ export interface PluginQuery {
 }
 
 export interface PluginView {
+  nativeToken?: string
+  nativeAuthorized?: boolean
+  nativeUnavailable?: boolean
+  pluginSource?: string
   readonly id: string
   readonly name: string
   readonly description: string
@@ -82,4 +86,5 @@ export interface PluginsModule {
   setFilter(filter: PluginFilter): void
   setPage(page: number): void
   setEnabled(pluginId: string, enabled: boolean): Promise<void>
+  setNativeAccess(pluginId: string, token: string, allow: boolean): Promise<void>
 }

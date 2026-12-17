@@ -77,6 +77,10 @@ export interface PluginListWire {
 }
 
 export interface PluginWire {
+  nativeToken?: string
+  nativeAuthorized?: boolean
+  nativeUnavailable?: boolean
+  pluginSource?: string
   id: string
   name: string
   description: string

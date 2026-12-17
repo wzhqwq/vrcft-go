@@ -61,6 +61,10 @@ export const copy = {
     },
   },
   pluginCard: {
+    review: '查看运行权限', allow: '允许原生运行并启用', revoke: '撤销授权并停用',
+    native: '已授权原生运行', waiting: '等待授权，已暂停启动', builtin: '内置目录', dev: '开发目录',
+    unavailable: '无法核对插件文件，请检查插件目录并重启应用。',
+    risk: '此目录插件使用原生模式。它可以用你的账户权限访问文件、网络和设备。仅在信任插件来源时允许。停用会保留授权，撤销可阻止后续启动，但无法撤回已经发生的访问。',
     enable: (name: string) => `启用 ${name}`,
     capabilities: (name: string) => `${name} 能力`,
     pending: '正在更新此插件。', lifecycle: '生命周期', frameRate: '帧率', restarts: '重启次数',

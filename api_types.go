@@ -100,6 +100,10 @@ type PluginListResponse struct {
 }
 
 type PluginDTO struct {
+	NativeToken         string                    `json:"nativeToken,omitempty"`
+	NativeAuthorized    bool                      `json:"nativeAuthorized,omitempty"`
+	NativeUnavailable   bool                      `json:"nativeUnavailable,omitempty"`
+	PluginSource        string                    `json:"pluginSource,omitempty"`
 	ID                  string                    `json:"id"`
 	Name                string                    `json:"name"`
 	Description         string                    `json:"description"`
@@ -224,6 +228,10 @@ type ProcessingSampleEvent struct {
 
 func pluginDTO(snapshot plugins.RuntimeSnapshot) PluginDTO {
 	return PluginDTO{
+		NativeToken:         snapshot.NativeToken,
+		NativeAuthorized:    snapshot.NativeAuthorized,
+		NativeUnavailable:   snapshot.NativeUnavailable,
+		PluginSource:        snapshot.PluginSource,
 		ID:                  snapshot.ID,
 		Name:                snapshot.Name,
 		Description:         snapshot.Description,
