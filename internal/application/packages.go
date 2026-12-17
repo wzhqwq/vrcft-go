@@ -32,6 +32,20 @@ func (a *Application) UninstallPackage(ctx context.Context, id, token string) er
 	return nil
 }
 
+func (a *Application) SetRestrictedAccess(ctx context.Context, id, token string) error {
+	if err := a.requireRunning(ctx); err != nil {
+		return err
+	}
+	owner, ok := a.plugins.(plugins.PackageManager)
+	if !ok {
+		return ErrInvalidLifecycle
+	}
+	if err := owner.SetRestrictedAccess(ctx, id, token); err != nil {
+		return err
+	}
+	return a.syncEnabledPlugin(ctx, id)
+}
+
 func (a *Application) syncEnabledPlugin(ctx context.Context, id string) error {
 	runner, ok := a.coordinator.(*coordinatorRunner)
 	if !ok || runner.coordinator == nil {

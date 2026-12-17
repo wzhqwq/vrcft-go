@@ -100,31 +100,34 @@ type PluginListResponse struct {
 }
 
 type PluginDTO struct {
-	NativeToken         string                    `json:"nativeToken,omitempty"`
-	NativeAuthorized    bool                      `json:"nativeAuthorized,omitempty"`
-	NativeUnavailable   bool                      `json:"nativeUnavailable,omitempty"`
-	PluginSource        string                    `json:"pluginSource,omitempty"`
-	ID                  string                    `json:"id"`
-	Name                string                    `json:"name"`
-	Description         string                    `json:"description"`
-	Version             string                    `json:"version"`
-	Capabilities        []string                  `json:"capabilities"`
-	Enabled             bool                      `json:"enabled"`
-	Active              bool                      `json:"active"`
-	State               string                    `json:"state"`
-	ConfigRevision      uint64                    `json:"configRevision"`
-	FrameRate           float64                   `json:"frameRate"`
-	ConsecutiveFailures int                       `json:"consecutiveFailures"`
-	RestartCount        int                       `json:"restartCount"`
-	StartedAt           *time.Time                `json:"startedAt,omitempty"`
-	LastHeartbeatAt     *time.Time                `json:"lastHeartbeatAt,omitempty"`
-	LastFrameAt         *time.Time                `json:"lastFrameAt,omitempty"`
-	NextRestartAt       *time.Time                `json:"nextRestartAt,omitempty"`
-	InstalledAt         time.Time                 `json:"installedAt"`
-	LastEnabledAt       *time.Time                `json:"lastEnabledAt,omitempty"`
-	LastError           string                    `json:"lastError,omitempty"`
-	DeviceStatus        *PluginDeviceStatusDTO    `json:"deviceStatus,omitempty"`
-	Troubleshooting     *PluginTroubleshootingDTO `json:"troubleshooting,omitempty"`
+	SupportsRestricted   bool                      `json:"supportsRestricted,omitempty"`
+	RestrictedAuthorized bool                      `json:"restrictedAuthorized,omitempty"`
+	LoopbackUDP          uint16                    `json:"loopbackUDP,omitempty"`
+	NativeToken          string                    `json:"nativeToken,omitempty"`
+	NativeAuthorized     bool                      `json:"nativeAuthorized,omitempty"`
+	NativeUnavailable    bool                      `json:"nativeUnavailable,omitempty"`
+	PluginSource         string                    `json:"pluginSource,omitempty"`
+	ID                   string                    `json:"id"`
+	Name                 string                    `json:"name"`
+	Description          string                    `json:"description"`
+	Version              string                    `json:"version"`
+	Capabilities         []string                  `json:"capabilities"`
+	Enabled              bool                      `json:"enabled"`
+	Active               bool                      `json:"active"`
+	State                string                    `json:"state"`
+	ConfigRevision       uint64                    `json:"configRevision"`
+	FrameRate            float64                   `json:"frameRate"`
+	ConsecutiveFailures  int                       `json:"consecutiveFailures"`
+	RestartCount         int                       `json:"restartCount"`
+	StartedAt            *time.Time                `json:"startedAt,omitempty"`
+	LastHeartbeatAt      *time.Time                `json:"lastHeartbeatAt,omitempty"`
+	LastFrameAt          *time.Time                `json:"lastFrameAt,omitempty"`
+	NextRestartAt        *time.Time                `json:"nextRestartAt,omitempty"`
+	InstalledAt          time.Time                 `json:"installedAt"`
+	LastEnabledAt        *time.Time                `json:"lastEnabledAt,omitempty"`
+	LastError            string                    `json:"lastError,omitempty"`
+	DeviceStatus         *PluginDeviceStatusDTO    `json:"deviceStatus,omitempty"`
+	Troubleshooting      *PluginTroubleshootingDTO `json:"troubleshooting,omitempty"`
 }
 
 type PluginDeviceStatusDTO struct {
@@ -228,6 +231,7 @@ type ProcessingSampleEvent struct {
 
 func pluginDTO(snapshot plugins.RuntimeSnapshot) PluginDTO {
 	return PluginDTO{
+		SupportsRestricted: snapshot.SupportsRestricted, RestrictedAuthorized: snapshot.RestrictedAuthorized, LoopbackUDP: snapshot.LoopbackUDP,
 		NativeToken:         snapshot.NativeToken,
 		NativeAuthorized:    snapshot.NativeAuthorized,
 		NativeUnavailable:   snapshot.NativeUnavailable,

@@ -62,7 +62,7 @@ func (c *catalog) Scan(ctx context.Context) ([]plugins.InstalledPlugin, error) {
 func (c *catalog) Install(id, path, digest string) (plugins.InstalledPlugin, error) {
 	var empty plugins.InstalledPlugin
 	preview, err := pluginpackage.Inspect(path)
-	if err != nil || preview.Digest != digest || preview.Manifest.ID != id || preview.Metadata.Mode != "native" {
+	if err != nil || preview.Digest != digest || preview.Manifest.ID != id {
 		return empty, ErrChanged
 	}
 	r, err := c.store.Install(path, digest)
@@ -83,12 +83,14 @@ func (s *Store) plugin(r Receipt) (plugins.InstalledPlugin, error) {
 		return plugins.InstalledPlugin{}, ErrChanged
 	}
 	preview, err := pluginpackage.VerifyDirectory(path, r.Digest)
-	if err != nil || preview.Manifest.ID != r.ID || preview.Metadata.Mode != "native" {
+	if err != nil || preview.Manifest.ID != r.ID {
 		return plugins.InstalledPlugin{}, ErrChanged
 	}
 	return plugins.InstalledPlugin{
 		Source: "local", RootDir: path, Manifest: preview.Manifest, Executable: filepath.Join(path, preview.Manifest.Entrypoint),
 		Managed: &plugins.ManagedPackage{
+			Restricted: preview.Metadata.Mode == "restricted", UDPPort: preview.Metadata.UDPPort,
+			Stage:  func(dest string) error { return pluginpackage.Stage(path, dest, r.Digest) },
 			Verify: func() (pluginaccess.Request, error) { return s.Request(r, pluginaccess.Native) },
 			Remove: func() error { return s.Uninstall(r) },
 		},

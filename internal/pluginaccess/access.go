@@ -126,6 +126,7 @@ type Session struct {
 	request Request
 }
 
+func (s *Session) Request() Request      { return s.request }
 func (s *Session) Done() <-chan struct{} { return s.ctx.Done() }
 func (s *Session) Err() error            { return s.ctx.Err() }
 func (s *Session) Close()                { s.cancel() }

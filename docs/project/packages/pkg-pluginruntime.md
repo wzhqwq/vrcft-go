@@ -49,6 +49,9 @@ without gaining numeric payload. `Main` connects through `internal/ipc`
 using `VRCFT_PIPE_NAME` and `VRCFT_SESSION_TOKEN`.
 
 ## Public/internal interfaces
+
+On Windows, call `OpenLoopback(ctx)` before `Main` for a restricted package requesting a UDP port. The separate receive-only named pipe negotiates `VRCFT-UDP/1` and a session token. The acknowledgement is `OK/1`. Packets have a little-endian uint16 length prefix. `Receive(ctx)` closes the stream on cancellation during a read. See [Loopback Eye](../../../examples/loopback/README.md).
+
 `Main(driver) error` and the runtime-managed implementation of `pluginapi.Host`.
 
 ## Owned data

@@ -77,6 +77,8 @@ export interface PluginListWire {
 }
 
 export interface PackagePreviewWire {
+  supportsRestricted?: boolean
+  loopbackUDP?: number
   token?: string
   issue?: string
   id?: string
@@ -88,6 +90,9 @@ export interface PackagePreviewWire {
 }
 
 export interface PluginWire {
+  supportsRestricted?: boolean
+  restrictedAuthorized?: boolean
+  loopbackUDP?: number
   nativeToken?: string
   nativeAuthorized?: boolean
   nativeUnavailable?: boolean

@@ -16,13 +16,16 @@
 	deviceStatus?: {state: string; message?: string};
 	troubleshooting?: {readonly 'en-US': readonly string[]; readonly 'zh-CN': readonly string[]};
     nativeToken?: string; nativeAuthorized?: boolean; nativeUnavailable?: boolean; pluginSource?: string; version?: string;
+    supportsRestricted?: boolean; restrictedAuthorized?: boolean; loopbackUDP?: number;
+    onRestricted?: (token: string) => void;
     onAccess?: (token: string, allow: boolean) => void;
     onRemove?: (token: string) => void;
     loading?: boolean; error?: string; problem?: ProblemView;
     onCommand?: (command: PluginCardCommand) => void;
     onCopyDiagnostic?: (text: string) => void;
   };
-  let {nativeToken, nativeAuthorized, nativeUnavailable, pluginSource, version, onAccess, onRemove,
+  let {supportsRestricted, restrictedAuthorized, loopbackUDP, onRestricted,
+    nativeToken, nativeAuthorized, nativeUnavailable, pluginSource, version, onAccess, onRemove,
     id, name, description, enabled, active = false, state: lifecycle = '', capabilities = [], frameRate = 0,
 	deviceStatus, troubleshooting, restartCount = 0, loading = false, error, problem, onCommand, onCopyDiagnostic}: Props = $props();
   let removing = $state(false)
@@ -48,7 +51,7 @@
     <div class="flex shrink-0 items-center gap-2">
 	  {#if deviceUnavailable}<Badge label={deviceLabel} tone="warning" />{/if}
       <Badge label={active ? copy.state.active : copy.state.inactive} tone={active ? 'success' : 'neutral'} />
-      {#if nativeToken && !nativeAuthorized && !enabled}
+      {#if nativeToken && !nativeAuthorized && !restrictedAuthorized && !enabled}
         <Badge label={copy.state.disabled} />
       {:else if onCommand}
         <Tooltip content={copy.pluginCard.enable(name)}>
@@ -82,16 +85,27 @@
       {@const source = pluginSource === 'local' ? copy.pluginCard.local : pluginSource === 'dev' ? copy.pluginCard.dev : copy.pluginCard.builtin}
       <div class="grid gap-2 border-t border-border pt-3 text-sm">
         <span class="text-text-muted">{source} · {version}</span>
-        {#if nativeAuthorized}
-          <span>{copy.pluginCard.native}</span>
+        {#if nativeAuthorized || restrictedAuthorized}
+          <span>{restrictedAuthorized ? copy.pluginCard.restricted : copy.pluginCard.native}</span>
+          {#if restrictedAuthorized && loopbackUDP}<span>{copy.pluginCard.relay} · 127.0.0.1:{loopbackUDP}</span>{/if}
           <Button label={copy.pluginCard.revoke} disabled={loading} onclick={() => onAccess?.(token, false)} />
         {:else if nativeUnavailable}
           <p class="text-warning">{pluginSource === 'local' ? copy.pluginCard.damaged : copy.pluginCard.unavailable}</p>
         {:else}
           {#if enabled}<p class="text-warning">{copy.pluginCard.waiting}</p>{/if}
-          <Dialog triggerLabel={copy.pluginCard.review} title={name} description={copy.pluginCard.risk}>
+          <Dialog triggerLabel={copy.pluginCard.review} title={name} description={supportsRestricted ? copy.pluginCard.sandbox : copy.pluginCard.risk}>
             <p class="break-all text-sm">{source} · {id} · {version}</p>
-            <Button label={copy.pluginCard.allow} disabled={loading} onclick={() => onAccess?.(token, true)} />
+            {#if supportsRestricted}
+              {#if loopbackUDP}<p class="font-semibold">{copy.pluginCard.relay} · 127.0.0.1:{loopbackUDP}</p>{/if}
+              <Button label={copy.pluginCard.allowRestricted} disabled={loading || !onRestricted} onclick={() => onRestricted?.(token)} />
+              <details class="border-t border-border pt-3">
+                <summary class="focus-ring cursor-pointer text-sm">{copy.pluginCard.compatibility}</summary>
+                <p class="my-3 text-sm text-warning">{copy.pluginCard.risk}</p>
+                <Button label={copy.pluginCard.allow} tone="secondary" disabled={loading} onclick={() => onAccess?.(token, true)} />
+              </details>
+            {:else}
+              <Button label={copy.pluginCard.allow} disabled={loading} onclick={() => onAccess?.(token, true)} />
+            {/if}
           </Dialog>
         {/if}
         {#if pluginSource === 'local' && onRemove}

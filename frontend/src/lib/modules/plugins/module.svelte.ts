@@ -98,13 +98,13 @@ export function createPluginsModule(port: PluginsPort): PluginsModule {
     }
   }
 
-  const mutate = (pluginId: string, enabled: boolean, token?: string): Promise<void> => {
+  const mutate = (pluginId: string, enabled: boolean, token?: string, restricted = false): Promise<void> => {
     const current = operations.get(pluginId)
     if (current !== undefined) return current
 
     data.pendingIds = [...data.pendingIds, pluginId]
     data.commandProblems = data.commandProblems.filter(([id]) => id !== pluginId)
-    const operation = performMutation(pluginId, enabled, token)
+    const operation = performMutation(pluginId, enabled, token, restricted)
     operations.set(pluginId, operation)
     return operation
   }
@@ -166,16 +166,18 @@ export function createPluginsModule(port: PluginsPort): PluginsModule {
     },
     setEnabled: (id, enabled) => mutate(id, enabled),
     setNativeAccess: (id, token, allow) => mutate(id, allow, token),
+    setRestrictedAccess: (id, token) => mutate(id, true, token, true),
   }
 
   return module
 
-  async function performMutation(pluginId: string, enabled: boolean, token?: string): Promise<void> {
+  async function performMutation(pluginId: string, enabled: boolean, token: string | undefined, restricted: boolean): Promise<void> {
     try {
-      if (token !== undefined && !port.setNativeAccess) throw new Error('Native access unavailable')
-      const result = token === undefined
-        ? await port.setEnabled(pluginId, enabled)
-        : await port.setNativeAccess!(pluginId, token, enabled)
+      const command = token === undefined ? port.setEnabled(pluginId, enabled)
+        : restricted ? port.setRestrictedAccess?.(pluginId, token)
+        : port.setNativeAccess?.(pluginId, token, enabled)
+      if (!command) throw new Error('Plugin command unavailable')
+      const result = await command
       if (disposed) return
 
       if (result.pluginId !== pluginId || !isSafeRevision(result.revision)) {

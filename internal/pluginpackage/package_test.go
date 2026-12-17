@@ -65,11 +65,21 @@ func TestPreviewExtractVerify(test *testing.T) {
 	if _, err := Extract(archive, target, result.Digest); err != nil {
 		test.Fatal(err)
 	}
+	if err := Stage(target, filepath.Join(output, "copy"), result.Digest); err != nil {
+		test.Fatal(err)
+	}
 	if _, err := Extract(archive, target, result.Digest); err == nil {
 		test.Fatal("overwrote existing target")
 	}
 	if err := os.WriteFile(filepath.Join(target, "data.txt"), []byte("modified"), 0600); err != nil {
 		test.Fatal(err)
+	}
+	badCopy := filepath.Join(output, "changed-copy")
+	if err := Stage(target, badCopy, result.Digest); err == nil {
+		test.Fatal("staged changed package")
+	}
+	if _, err := os.Lstat(badCopy); !os.IsNotExist(err) {
+		test.Fatal("left failed copy", err)
 	}
 	if _, err := VerifyDirectory(target, result.Digest); err == nil || !strings.Contains(err.Error(), "checksum") {
 		test.Fatalf("did not detect tampering: %v", err)

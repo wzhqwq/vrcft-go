@@ -21,9 +21,11 @@ Some bundled plugin work draws on community projects. In particular, the Steam L
 
 ## Get started on Windows
 
-Before a plugin can run, open **Plugins → Review permissions**. Check the source, ID and version. Choose **Allow native access and enable** only if you trust it with your files, network and devices. Existing enabled preferences are preserved while waiting. Disabling preserves permission. **Revoke access and disable** removes it. Changed files require another review.
+Before a plugin can run, open **Plugins → Review permissions**. Check the source, ID and version. For compatible plugins, review the requested loopback port and choose restricted access. Windows AppContainer runs a read-only copy with temporary session data. If isolation fails, the host stops the launch. Choose **Allow native access and enable** only if you trust it with your files, network and devices. Existing enabled preferences are preserved while waiting. Disabling preserves permission. **Revoke access and disable** removes it. Changed files require another review.
 
-In **Plugins**, choose **Install from ZIP** and review the ID, version, publisher and digest. The publisher is self-reported and the digest only identifies content. Local native packages install disabled. **Uninstall plugin** stops the plugin, revokes access and keeps its settings. On reinstall, select reuse to keep those settings. Leaving it unchecked replaces them with defaults.
+In **Plugins**, choose **Install from ZIP** and review the ID, version, publisher and digest. The publisher is self-reported and the digest only identifies content. Local restricted and native packages install disabled. **Uninstall plugin** stops the plugin, revokes access and keeps its settings. On reinstall, select reuse to keep those settings. Leaving it unchecked replaces them with defaults.
+
+Try [Loopback Eye](examples/loopback/README.md) to build a restricted plugin and test left eye openness from simulated UDP input without hardware.
 
 
 1. Build the desktop app with `./build/build-desktop.ps1` in PowerShell. The output is `build/bin/vrcft-go2.exe`, with the included plugins under `build/bin/plugins/`. You can also use `./build/build-desktop.ps1 -NSIS` to create an installer when NSIS is available. See [build instructions](build/README.md) for the artifact layout.

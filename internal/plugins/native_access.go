@@ -34,6 +34,14 @@ func newNativePermission(gate *pluginaccess.Gate, p InstalledPlugin, installed t
 		PluginID: p.Manifest.ID, Installation: fmt.Sprintf("%x", sha256.Sum256([]byte(identity))), Mode: pluginaccess.Native,
 	}}
 	r.refresh()
+	if p.Managed != nil && p.Managed.Restricted {
+		candidate := r.request
+		candidate.Mode = pluginaccess.Restricted
+		candidate.LoopbackUDP = p.Managed.UDPPort
+		if gate.Check(candidate) == nil {
+			r.request = candidate
+		}
+	}
 	r.authorized = gate.Check(r.request) == nil
 	return r
 }
@@ -104,6 +112,10 @@ func directoryDigest(p InstalledPlugin) ([32]byte, error) {
 func (r *nativePermission) refresh() bool {
 	if managed := r.plugin.Managed; managed != nil {
 		req, err := managed.Verify()
+		if err == nil && r.request.Mode == pluginaccess.Restricted && managed.Restricted {
+			req.Mode = pluginaccess.Restricted
+			req.LoopbackUDP = managed.UDPPort
+		}
 		if err != nil || req != r.request || r.token == "" {
 			r.request = req
 			r.authorized = false
@@ -127,7 +139,12 @@ func (r *nativePermission) overlay(s RuntimeSnapshot) RuntimeSnapshot {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	s.NativeToken = r.token
-	s.NativeAuthorized = r.authorized
+	if managed := r.plugin.Managed; managed != nil {
+		s.SupportsRestricted = managed.Restricted
+		s.LoopbackUDP = managed.UDPPort
+	}
+	s.NativeAuthorized = r.authorized && r.request.Mode == pluginaccess.Native
+	s.RestrictedAuthorized = r.authorized && r.request.Mode == pluginaccess.Restricted
 	s.PluginSource = string(r.plugin.Source)
 	s.NativeUnavailable = r.request.Digest == [32]byte{}
 	return s
@@ -147,7 +164,7 @@ func (r *nativePermission) start(ctx context.Context) (*pluginaccess.Session, er
 	return session, err
 }
 
-func (r *nativePermission) change(token string, allow bool) error {
+func (r *nativePermission) change(token string, allow bool, mode pluginaccess.Mode) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if token != r.token {
@@ -157,9 +174,19 @@ func (r *nativePermission) change(token string, allow bool) error {
 		if r.authorized || !r.refresh() || token != r.token {
 			return pluginaccess.ErrNotAuthorized
 		}
-		if err := r.gate.Confirm(r.request); err != nil {
+		req := r.request
+		req.Mode = mode
+		req.LoopbackUDP = 0
+		if mode == pluginaccess.Restricted {
+			if r.plugin.Managed == nil || !r.plugin.Managed.Restricted {
+				return pluginaccess.ErrNotAuthorized
+			}
+			req.LoopbackUDP = r.plugin.Managed.UDPPort
+		}
+		if err := r.gate.Confirm(req); err != nil {
 			return err
 		}
+		r.request = req
 		r.authorized = true
 	} else {
 		r.authorized = false
@@ -172,6 +199,12 @@ func (r *nativePermission) change(token string, allow bool) error {
 }
 
 func (m *pluginManager) SetNativeAccess(ctx context.Context, id, token string, allow bool) error {
+	return m.setAccess(ctx, id, token, allow, pluginaccess.Native)
+}
+func (m *pluginManager) SetRestrictedAccess(ctx context.Context, id, token string) error {
+	return m.setAccess(ctx, id, token, true, pluginaccess.Restricted)
+}
+func (m *pluginManager) setAccess(ctx context.Context, id, token string, allow bool, mode pluginaccess.Mode) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
@@ -184,7 +217,7 @@ func (m *pluginManager) SetNativeAccess(ctx context.Context, id, token string, a
 	if r == nil {
 		return ErrInvalidState
 	}
-	if err := r.change(token, allow); err != nil {
+	if err := r.change(token, allow, mode); err != nil {
 		if !allow && !errors.Is(err, pluginaccess.ErrNotAuthorized) {
 			return errors.Join(err, m.Disable(ctx, id))
 		}

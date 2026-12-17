@@ -11,6 +11,7 @@ import (
 
 	"github.com/wzhqwq/vrcft-go/internal/ipc"
 	"github.com/wzhqwq/vrcft-go/internal/pluginaccess"
+	"github.com/wzhqwq/vrcft-go/internal/plugincontainment"
 	"github.com/wzhqwq/vrcft-go/pkg/pluginapi"
 	"github.com/wzhqwq/vrcft-go/pkg/protocol"
 )
@@ -252,32 +253,6 @@ func (s *processSession) startAndWait() sessionResult {
 		result.Err = errors.New("plugins: create session credentials")
 		return result
 	}
-	listener, err := listen(ipc.ServerConfig{PipeName: pipeName})
-	if err != nil {
-		result.Err = errors.New("plugins: create session listener")
-		result.Retryable = true
-		return result
-	}
-	listener = &onceSessionListener{Listener: listener}
-	defer listener.Close()
-
-	environment, err := launchEnvironment(os.Environ(), pipeName, token)
-	if err != nil {
-		result.Err = err
-		return result
-	}
-	workingDir, executable, err := resolveLaunchPaths(
-		s.config.Plugin.RootDir,
-		s.config.Plugin.Manifest.Entrypoint,
-	)
-	if err != nil {
-		result.Err = err
-		return result
-	}
-	if !sameWorkingDirectoryPath(workingDir, s.config.Plugin.RootDir) {
-		result.Err = ErrInvalidEntrypoint
-		return result
-	}
 	var grant *pluginaccess.Session
 	if s.deps.permission != nil {
 		grant, err = s.deps.permission.start(s.ctx)
@@ -287,16 +262,71 @@ func (s *processSession) startAndWait() sessionResult {
 		}
 		defer grant.Close()
 	}
-	process, err := launcher.Start(s.ctx, ProcessSpec{
-		Executable: executable,
-		WorkingDir: workingDir,
-		Env:        environment,
-	})
-	if err != nil {
-		err = s.suppressOwnerStartupCancellation(err)
-		result.Err = err
-		result.Retryable = err != nil && retryableLaunchError(err)
-		return result
+	var process Process
+	var listener ipc.Listener
+	var isolated plugincontainment.Session
+	if grant != nil && grant.Request().Mode == pluginaccess.Restricted {
+		managed := s.config.Plugin.Managed
+		if managed == nil || !managed.Restricted || managed.Stage == nil {
+			result.Err = plugincontainment.ErrIsolation
+			return result
+		}
+		var packets <-chan []byte
+		if grant.Request().LoopbackUDP != 0 {
+			packets, err = grant.Listen()
+			if err != nil {
+				result.Err = plugincontainment.ErrRelay
+				return result
+			}
+		}
+		isolated, err = plugincontainment.Launch(s.ctx, plugincontainment.Config{
+			PipeName: pipeName, Token: token, Entrypoint: s.config.Plugin.Manifest.Entrypoint, Stage: managed.Stage, Packets: packets,
+		})
+		if err != nil {
+			result.Err = errors.Join(plugincontainment.ErrIsolation, err)
+			return result
+		}
+		defer isolated.Close()
+		process = isolated
+	} else {
+		listener, err = listen(ipc.ServerConfig{PipeName: pipeName})
+		if err != nil {
+			result.Err = errors.New("plugins: create session listener")
+			result.Retryable = true
+			return result
+		}
+		listener = &onceSessionListener{Listener: listener}
+		defer listener.Close()
+
+		environment, err := launchEnvironment(os.Environ(), pipeName, token)
+		if err != nil {
+			result.Err = err
+			return result
+		}
+		workingDir, executable, err := resolveLaunchPaths(
+			s.config.Plugin.RootDir,
+			s.config.Plugin.Manifest.Entrypoint,
+		)
+		if err != nil {
+			result.Err = err
+			return result
+		}
+		if !sameWorkingDirectoryPath(workingDir, s.config.Plugin.RootDir) {
+			result.Err = ErrInvalidEntrypoint
+			return result
+		}
+
+		process, err = launcher.Start(s.ctx, ProcessSpec{
+			Executable: executable,
+			WorkingDir: workingDir,
+			Env:        environment,
+		})
+		if err != nil {
+			err = s.suppressOwnerStartupCancellation(err)
+			result.Err = err
+			result.Retryable = err != nil && retryableLaunchError(err)
+			return result
+		}
 	}
 	if grant != nil {
 		finished := make(chan struct{})
@@ -316,9 +346,19 @@ func (s *processSession) startAndWait() sessionResult {
 	}
 
 	handshakeCtx, cancelHandshake := context.WithTimeout(s.ctx, s.config.HandshakeTimeout)
-	conn, err := listener.Accept(handshakeCtx)
-	if err == nil {
-		_ = listener.Close()
+	var conn protocol.Conn
+	if isolated != nil {
+		raw, acceptErr := isolated.Accept(handshakeCtx)
+		if acceptErr != nil {
+			err = plugincontainment.ErrNegotiation
+		} else {
+			conn = ipc.WrapConn(raw)
+		}
+	} else {
+		conn, err = listener.Accept(handshakeCtx)
+		if err == nil {
+			_ = listener.Close()
+		}
 	}
 	if err != nil {
 		cancelHandshake()
@@ -327,7 +367,10 @@ func (s *processSession) startAndWait() sessionResult {
 			handshakeStartupError(handshakeCtx, err),
 			s.cleanupStartedProcess(process),
 		)
-		result.Retryable = result.Err != nil
+		result.Retryable = result.Err != nil && isolated == nil
+		if isolated != nil && err != nil {
+			result.Err = plugincontainment.ErrNegotiation
+		}
 		return result
 	}
 	conn = &onceSessionConn{Conn: conn}
@@ -345,6 +388,9 @@ func (s *processSession) startAndWait() sessionResult {
 			result.Retryable = retryableSessionError(cleanupErr)
 		}
 		return result
+	}
+	if isolated != nil {
+		isolated.Ready()
 	}
 	if s.deps.onReady != nil {
 		s.deps.onReady(s.instanceID, handshake.Descriptor)

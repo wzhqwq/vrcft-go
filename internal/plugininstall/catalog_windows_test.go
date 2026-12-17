@@ -73,6 +73,9 @@ func TestLiveInstall(t *testing.T) {
 	if !ok || s.Enabled || s.NativeAuthorized || s.NativeUnavailable || s.PluginSource != "local" {
 		t.Fatal(s)
 	}
+	if err = m.SetRestrictedAccess(t.Context(), "sample", s.NativeToken); !errors.Is(err, pluginaccess.ErrNotAuthorized) {
+		t.Fatal("native-only package accepted restricted grant", err)
+	}
 	if err = m.Enable(t.Context(), "sample"); !errors.Is(err, pluginaccess.ErrNotAuthorized) {
 		t.Fatal(err)
 	}

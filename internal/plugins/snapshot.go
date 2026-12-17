@@ -23,15 +23,18 @@ const (
 )
 
 type RuntimeSnapshot struct {
-	NativeToken       string
-	NativeAuthorized  bool
-	NativeUnavailable bool
-	PluginSource      string
-	ID                string
-	Name              string
-	Description       string
-	Version           string
-	Capabilities      trackingmodel.Capability
+	SupportsRestricted   bool
+	RestrictedAuthorized bool
+	LoopbackUDP          uint16
+	NativeToken          string
+	NativeAuthorized     bool
+	NativeUnavailable    bool
+	PluginSource         string
+	ID                   string
+	Name                 string
+	Description          string
+	Version              string
+	Capabilities         trackingmodel.Capability
 
 	Enabled bool
 	Active  bool

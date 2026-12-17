@@ -35,6 +35,7 @@ function fixture(initial = state()) {
     installPackage: vi.fn(async () => true),
     uninstallPackage: vi.fn(async () => true),
     setNativeAccess: vi.fn(async () => {}),
+    setRestrictedAccess: vi.fn(async () => {}),
     setQuery: vi.fn<(query: string) => void>(),
     setFilter: vi.fn<(filter: PluginFilter) => void>(),
     setPage: vi.fn<(page: number) => void>(),
@@ -44,6 +45,16 @@ function fixture(initial = state()) {
 }
 
 describe('PluginsPage', () => {
+  it('reviews the exact loopback port and sends only the restricted approval', async () => {
+    const item = plugin('eye', {nativeToken:'review', pluginSource:'local', enabled:false, supportsRestricted:true, loopbackUDP:9015})
+    const injected = fixture(state({visiblePlugins:[item]}))
+    render(PluginsPage, {props:{plugins:injected.module}})
+    await fireEvent.click(screen.getByRole('button',{name:'查看运行权限'}))
+    expect(screen.getByRole('dialog')).toHaveTextContent('127.0.0.1:9015')
+    await fireEvent.click(screen.getByRole('button',{name:'允许受限运行并启用'}))
+    expect(injected.commands.setRestrictedAccess).toHaveBeenCalledWith('eye','review')
+    expect(injected.commands.setNativeAccess).not.toHaveBeenCalled()
+  })
   it('previews the ZIP and keeps installation separate from native authorization', async () => {
     const injected = fixture(state({visiblePlugins: []}))
     render(PluginsPage, {props: {plugins: injected.module}})

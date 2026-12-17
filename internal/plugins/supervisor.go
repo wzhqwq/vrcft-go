@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/wzhqwq/vrcft-go/internal/pluginaccess"
+	"github.com/wzhqwq/vrcft-go/internal/plugincontainment"
 	"github.com/wzhqwq/vrcft-go/pkg/pluginapi"
 )
 
@@ -1112,6 +1113,7 @@ func restartDelay(policy RestartPolicy, failures int) time.Duration {
 
 func sanitizedSupervisorError(err error) string {
 	for _, known := range []error{
+		plugincontainment.ErrIsolation, plugincontainment.ErrNegotiation, plugincontainment.ErrRelay,
 		ErrAuthenticationFailed,
 		ErrDescriptorMismatch,
 		ErrProtocolIncompatible,

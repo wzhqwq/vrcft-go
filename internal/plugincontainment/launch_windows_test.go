@@ -2,25 +2,12 @@ package plugincontainment
 
 import (
 	"crypto/rand"
+	"path/filepath"
 	"testing"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
 )
-
-const (
-	securityCapabilitiesAttribute = 0x20009
-	jobListAttribute              = 0x2000d
-	childProcessPolicyAttribute   = 0x2000e
-	tokenIsAppContainer           = 29
-)
-
-type securityCapabilities struct {
-	appContainer *windows.SID
-	capabilities *windows.SIDAndAttributes
-	count        uint32
-	reserved     uint32
-}
 
 func check(t *testing.T, err error) {
 	t.Helper()
@@ -57,44 +44,22 @@ func probeSID(t *testing.T) *windows.SID {
 }
 
 func launchProbe(t *testing.T, sid *windows.SID, args []string, dir string) windows.ProcessInformation {
-	job, err := windows.CreateJobObject(nil, nil)
-	check(t, err)
-	var process windows.ProcessInformation
+	t.Helper()
+	p := &sandboxProcess{sid: sid}
 	t.Cleanup(func() {
-		check(t, windows.CloseHandle(job))
-		if process.Process != 0 {
-			state, err := windows.WaitForSingleObject(process.Process, 5000)
-			windows.CloseHandle(process.Process)
+		if p.job != 0 {
+			check(t, windows.CloseHandle(p.job))
+		}
+		if p.proc.Process != 0 {
+			state, err := windows.WaitForSingleObject(p.proc.Process, 5000)
+			windows.CloseHandle(p.proc.Process)
 			if err != nil || state != windows.WAIT_OBJECT_0 {
 				t.Errorf("waiting for job cleanup: state=%d err=%v", state, err)
 			}
 		}
 	})
-	var limits windows.JOBOBJECT_EXTENDED_LIMIT_INFORMATION
-	limits.BasicLimitInformation.LimitFlags = windows.JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
-	_, err = windows.SetInformationJobObject(job, windows.JobObjectExtendedLimitInformation, uintptr(unsafe.Pointer(&limits)), uint32(unsafe.Sizeof(limits)))
+	env, err := restrictedEnvironment(filepath.Join(filepath.Dir(dir), "data"))
 	check(t, err)
-
-	attrs, err := windows.NewProcThreadAttributeList(3)
-	check(t, err)
-	defer attrs.Delete()
-	caps := securityCapabilities{appContainer: sid}
-	policy := uint32(1)
-	check(t, attrs.Update(securityCapabilitiesAttribute, unsafe.Pointer(&caps), unsafe.Sizeof(caps)))
-	check(t, attrs.Update(jobListAttribute, unsafe.Pointer(&job), unsafe.Sizeof(job)))
-	check(t, attrs.Update(childProcessPolicyAttribute, unsafe.Pointer(&policy), unsafe.Sizeof(policy)))
-	start := windows.StartupInfoEx{ProcThreadAttributeList: attrs.List()}
-	start.Cb = uint32(unsafe.Sizeof(start))
-	check(t, windows.CreateProcess(wide(t, args[0]), wide(t, windows.ComposeCommandLine(args)), nil, nil, false,
-		windows.EXTENDED_STARTUPINFO_PRESENT|windows.DETACHED_PROCESS, nil, wide(t, dir), &start.StartupInfo, &process))
-	windows.CloseHandle(process.Thread)
-	var token windows.Token
-	check(t, windows.OpenProcessToken(process.Process, windows.TOKEN_QUERY, &token))
-	defer token.Close()
-	var isolated, size uint32
-	check(t, windows.GetTokenInformation(token, tokenIsAppContainer, (*byte)(unsafe.Pointer(&isolated)), 4, &size))
-	if isolated != 1 {
-		t.Fatal("helper is outside AppContainer")
-	}
-	return process
+	check(t, p.start(t.Context(), dir, filepath.Base(args[0]), append(env, "VRCFT_TEST_APPCONTAINER=1"), args[1:]...))
+	return p.proc
 }

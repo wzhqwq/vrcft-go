@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "id": "example.loopback",
+  "name": "Loopback Eye",
+  "version": "1.0.0",
+  "description": "One byte controls left eye openness.",
+  "protocolMin": 1,
+  "protocolMax": 1,
+  "entrypoint": "loopback.exe",
+  "capabilities": 1
+}

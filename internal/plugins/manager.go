@@ -465,7 +465,7 @@ func (m *pluginManager) Enable(ctx context.Context, id string) error {
 		if !ok {
 			return ErrUnknownPlugin
 		}
-		if !s.NativeAuthorized {
+		if !s.NativeAuthorized && !s.RestrictedAuthorized {
 			return pluginaccess.ErrNotAuthorized
 		}
 	}

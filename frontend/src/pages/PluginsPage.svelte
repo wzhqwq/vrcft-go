@@ -35,7 +35,7 @@
       if (preview.issue) {
         const labels = copy.pluginCard
         failed = true
-        notice = preview.issue === 'restricted' ? labels.restricted : preview.issue === 'conflict' ? labels.duplicate :
+        notice = preview.issue === 'conflict' ? labels.duplicate :
           preview.issue === 'invalid' ? labels.invalidZip : labels.failed
       }
       open = Boolean(preview.token)
@@ -79,7 +79,8 @@
     {/snippet}
   </PageHeader>
   {#if notice}<p class={failed ? 'text-warning' : 'text-accent'} role="status">{notice}</p>{/if}
-  <Dialog bind:open showTrigger={false} triggerLabel={copy.pluginCard.importZip} title={copy.pluginCard.installTitle} description={copy.pluginCard.nativeOnly}>
+  <Dialog bind:open showTrigger={false} triggerLabel={copy.pluginCard.importZip} title={copy.pluginCard.installTitle} description={preview.supportsRestricted ? copy.pluginCard.sandbox : copy.pluginCard.nativeOnly}>
+    {#if preview.loopbackUDP}<p>{copy.pluginCard.relay} · 127.0.0.1:{preview.loopbackUDP}</p>{/if}
     <div class="grid min-w-0 gap-2 break-all rounded-lg border border-border bg-surface-raised p-3">
       <strong>{preview.name} · {preview.version}</strong>
       <span>{preview.id} · {preview.capabilities?.join(' / ')}</span>
@@ -147,6 +148,7 @@
               <PluginCard {...plugin} loading={plugins.state.pendingIds.has(plugin.id)}
                 error={plugin.lastError} problem={plugins.state.problems.get(plugin.id)}
                 onAccess={(token, allow) => { void plugins.setNativeAccess(plugin.id, token, allow) }}
+                onRestricted={(token) => { void plugins.setRestrictedAccess?.(plugin.id, token) }}
                 onRemove={(token) => { void changePackage({id: plugin.id, token}) }}
                 onCommand={({pluginId, enabled}) => { void plugins.setEnabled(pluginId, enabled) }}
                 onCopyDiagnostic={copyText} />

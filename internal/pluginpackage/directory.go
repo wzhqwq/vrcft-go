@@ -14,6 +14,21 @@ import (
 	"slices"
 )
 
+// Stage copies bounded, regular files into a fresh directory and verifies
+// the copy before any plugin process can access it.
+func Stage(dir, dest, expectedDigest string) error {
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return err
+	}
+	defer root.Close()
+	files, err := scan(root)
+	if err != nil {
+		return err
+	}
+	return extract(files, dest, expectedDigest)
+}
+
 func VerifyDirectory(dir, expectedDigest string) (Preview, error) {
 	root, err := os.OpenRoot(dir)
 	if err != nil {

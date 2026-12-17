@@ -61,7 +61,7 @@ The UI renders bounded status snapshots rather than tracking frames, paginates p
 
 The plugin card displays the directory source, ID, version and native access warning before confirmation. Only a separate affirmative command grants native access. An opaque review identifier ties the command to the displayed record. The overview directs unapproved plugins to the full review.
 
-Local ZIP review and native permission are separate confirmations. The install dialog shows self-reported publisher and content digest. Uninstall is available only on managed local cards. Reuse of retained settings is opt-in.
+Local ZIP review and permission to run are separate confirmations. The install dialog shows self-reported publisher and content digest. Uninstall is available only on managed local cards. Reuse of retained settings is opt-in. Restricted packages show the requested loopback port and offer restricted access first. Native approval requires a separate action under compatibility options.
 
 Only the typed Wails port adapters call generated bindings. Pages and reusable UI/pattern components do not import generated Wails code, and diagnostics excludes credentials, plugin-private JSON, process/session identifiers, executable paths, mutable backend objects, and raw internal errors.
 ## Required tests

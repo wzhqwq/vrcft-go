@@ -11,14 +11,16 @@ import (
 )
 
 type PackagePreview struct {
-	Token        string   `json:"token,omitempty"`
-	ID           string   `json:"id,omitempty"`
-	Name         string   `json:"name,omitempty"`
-	Version      string   `json:"version,omitempty"`
-	Publisher    string   `json:"publisher,omitempty"`
-	Digest       string   `json:"digest,omitempty"`
-	Capabilities []string `json:"capabilities,omitempty"`
-	Issue        string   `json:"issue,omitempty"`
+	SupportsRestricted bool     `json:"supportsRestricted,omitempty"`
+	LoopbackUDP        uint16   `json:"loopbackUDP,omitempty"`
+	Token              string   `json:"token,omitempty"`
+	ID                 string   `json:"id,omitempty"`
+	Name               string   `json:"name,omitempty"`
+	Version            string   `json:"version,omitempty"`
+	Publisher          string   `json:"publisher,omitempty"`
+	Digest             string   `json:"digest,omitempty"`
+	Capabilities       []string `json:"capabilities,omitempty"`
+	Issue              string   `json:"issue,omitempty"`
 }
 
 type packageSelection struct {
@@ -73,11 +75,9 @@ func (api *PluginsAPI) PreviewPackage() PackagePreview {
 	if _, exists := findPluginSnapshot(backend.Plugins(), m.ID); exists || m.ID == "steamlink" || m.ID == "pico-connect" {
 		return PackagePreview{Issue: "conflict"}
 	}
-	if result.Metadata.Mode != "native" {
-		return PackagePreview{Issue: "restricted"}
-	}
+
 	picker.pending = packageSelection{id: m.ID, path: path, digest: result.Digest, token: rand.Text(), generation: generation}
-	return PackagePreview{Token: picker.pending.token, ID: m.ID, Name: m.Name, Version: m.Version, Publisher: result.Metadata.Publisher, Digest: result.Digest, Capabilities: capabilityNames(m.Capabilities)}
+	return PackagePreview{SupportsRestricted: result.Metadata.Mode == "restricted", LoopbackUDP: result.Metadata.UDPPort, Token: picker.pending.token, ID: m.ID, Name: m.Name, Version: m.Version, Publisher: result.Metadata.Publisher, Digest: result.Digest, Capabilities: capabilityNames(m.Capabilities)}
 }
 
 // InstallPackage consumes a single preview. No executable path or metadata
