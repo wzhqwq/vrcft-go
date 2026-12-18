@@ -160,6 +160,12 @@ export function createPluginsModule(port: PluginsPort, processing?: Pick<Process
       if (disposed) stopTest()
       return stopTest
     },
+    getConfig: port.getConfig ? id => port.getConfig!(id) : undefined,
+    updateConfig: port.updateConfig ? async (id, revision, data) => {
+      const response = await port.updateConfig!(id, revision, data)
+      await refresh()
+      return response
+    } : undefined,
     previewPackage: port.previewPackage ? () => port.previewPackage!() : undefined,
     async updatePackage(token, mode) {
       if (!port.updatePackage || disposed) return 'unchanged'

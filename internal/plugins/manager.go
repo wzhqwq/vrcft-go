@@ -506,6 +506,12 @@ func (m *pluginManager) UpdateConfig(
 	config = config.Clone()
 	return m.persistAndCommand(ctx, id, func(settings *PluginSettings) (bool, error) {
 		preference := settings.Plugins[id]
+		m.mu.RLock()
+		supervisor := m.supervisors[id]
+		m.mu.RUnlock()
+		if !supervisor.Snapshot().ConfigForm.Accepts(config.Data) {
+			return false, ErrInvalidState
+		}
 		state := controlState{Config: preference.Config.Clone()}
 		changed, err := state.applyConfig(config)
 		if err != nil || !changed {

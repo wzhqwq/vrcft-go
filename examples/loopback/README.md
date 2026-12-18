@@ -39,6 +39,10 @@ try {
 
 If the port is in use, choose a different port when packing and sending. Reinstall and confirm the new permission. The relay accepts local datagrams without authenticating their sender. Validate packet length and values in the driver.
 
+## Live configuration
+
+While sending 153, open **Plugin settings** on the Loopback Eye card and enable **Invert openness**. Save, then check Left Openness again. The expected value changes from 0.6 to 0.4 without restarting the plugin or changing the authorized port. Restore defaults and save to return to 0.6. See the [form contract](../../docs/plugin-forms.md).
+
 ## Driver lifecycle
 
 Call `pluginruntime.OpenLoopback(ctx)` before `pluginruntime.Main`. The host checks process identity on both pipes, negotiates the UDP extension and waits for the plugin handshake before forwarding packets. Read packets from `Driver.Run` while consuming control events. Cancellation closes the input stream. Any data written in `VRCFT_DATA_DIR` is temporary for the current process session.

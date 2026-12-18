@@ -1,6 +1,7 @@
 import type {
   DiagnosticsWire,
   PluginListWire,
+  PluginConfigWire,
   PackagePreviewWire,
   PluginMutationWire,
   ProcessingSaveWire,
@@ -28,6 +29,8 @@ export interface RuntimePort {
 export interface PluginsPort {
   setRestrictedAccess?(pluginId: string, token: string): Promise<PluginMutationWire>
   checkDevice?(id: string): Promise<{port: number; process: string; protocol: string}>
+  getConfig?(id: string): Promise<PluginConfigWire>
+  updateConfig?(id: string, revision: number, data: string): Promise<PluginMutationWire>
   previewPackage?(): Promise<PackagePreviewWire>
   updatePackage?(token: string, mode: 'restricted' | 'native'): Promise<string>
   installPackage?(token: string, reuse: boolean): Promise<boolean>

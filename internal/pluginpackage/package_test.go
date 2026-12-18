@@ -38,6 +38,31 @@ func fixture(test *testing.T) string {
 	return dir
 }
 
+func TestPackageConfigForm(t *testing.T) {
+	dir := fixture(t)
+	fields := `,"configForm":{"fields":[
+		{"key":"gain","type":"integer","min":0,"max":10,"default":"5","en-US":"Gain","zh-CN":"增益"},
+		{"key":"invert","type":"boolean","default":"false","en-US":"Invert","zh-CN":"反转"},
+		{"key":"mode","type":"choice","options":["a","b"],"default":"a","en-US":"Mode","zh-CN":"模式"}
+	]}}`
+	write := func(s string) {
+		t.Helper()
+		if err := os.WriteFile(filepath.Join(dir, manifestName), []byte(strings.TrimSuffix(manifest, "}")+s), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write(fields)
+	archive := filepath.Join(t.TempDir(), "example.zip")
+	result, err := Pack(dir, archive, Metadata{Mode: "native"})
+	if err != nil || result.Manifest.ConfigForm == nil || len(result.Manifest.ConfigForm.Fields) != 3 {
+		t.Fatalf("valid form failed to pack: %v", err)
+	}
+	write(strings.Replace(fields, `"min":0,`, "", 1))
+	if _, err := Pack(dir, filepath.Join(t.TempDir(), "bad.zip"), Metadata{Mode: "native"}); err == nil {
+		t.Fatal("missing lower bound accepted")
+	}
+}
+
 func TestPreviewExtractVerify(test *testing.T) {
 	dir := fixture(test)
 	output := test.TempDir()

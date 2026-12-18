@@ -8,6 +8,12 @@
   "protocolMax": 1,
   "entrypoint": "pico-connect-plugin.exe",
   "capabilities": 3,
+  "configForm": {
+    "fields": [
+      {"key": "listenPort", "type": "integer", "en-US": "Local UDP listen port", "zh-CN": "本机 UDP 监听端口", "min": 1, "max": 65535, "default": "29765"},
+      {"key": "transferProtocol", "type": "integer", "en-US": "Transfer protocol", "zh-CN": "传输协议", "min": 2, "max": 2, "default": "2"}
+    ]
+  },
   "troubleshooting": {
     "en-US": [
       "Start PICO Connect and reconnect the headset.",

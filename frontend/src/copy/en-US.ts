@@ -42,6 +42,7 @@ export const copy = {
     },
   },
   pluginCard: {
+    configure: 'Plugin settings',
     local: 'Local ZIP', importZip: 'Install from ZIP', inspect: 'Checking package…', install: 'Install and keep disabled',
     identical: 'This package is identical to the installed copy.', reviewUpdate: 'Review local plugin replacement',
     currentPackage: 'Installed', candidate: 'Selected ZIP', publisherChanged: 'Publisher changed. Check the source again.',

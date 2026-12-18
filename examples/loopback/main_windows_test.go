@@ -111,6 +111,7 @@ func TestLoopbackExample(t *testing.T) {
 	defer sender.Close()
 	ticks := time.NewTicker(30 * time.Millisecond)
 	defer ticks.Stop()
+	updated := false
 	for {
 		select {
 		case <-ctx.Done():
@@ -118,7 +119,23 @@ func TestLoopbackExample(t *testing.T) {
 		case <-ticks.C:
 			sender.Write([]byte{153})
 		case f := <-frames:
-			if f.Eye.Valid != trackingmodel.EyeValidLeftOpenness || f.Eye.LeftOpenness != 0.6 {
+			if f.Eye.Valid != trackingmodel.EyeValidLeftOpenness {
+				t.Fatal(f)
+			}
+			if !updated {
+				if f.Eye.LeftOpenness != 0.6 || m.List()[0].ConfigForm == nil {
+					t.Fatal(f)
+				}
+				if err = m.UpdateConfig(ctx, id, pluginapi.Config{Revision: 1, Data: []byte(`{"invert":true}`)}); err != nil {
+					t.Fatal(err)
+				}
+				updated = true
+				continue
+			}
+			if f.Eye.LeftOpenness == 0.6 {
+				continue // A frame may already have been queued.
+			}
+			if f.Eye.LeftOpenness != 0.4 {
 				t.Fatal(f)
 			}
 			// Measure shutdown independently of archive preparation and launch.

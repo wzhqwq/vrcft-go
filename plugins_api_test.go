@@ -184,6 +184,7 @@ func TestPluginsAPIExposesOnlyApprovedWailsMethods(t *testing.T) {
 		name, typeName, jsonTag string
 	}
 	wantFields := []fieldContract{
+		{"HasConfigForm", "bool", "hasConfigForm,omitempty"},
 		{"SupportsRestricted", "bool", "supportsRestricted,omitempty"}, {"RestrictedAuthorized", "bool", "restrictedAuthorized,omitempty"}, {"LoopbackUDP", "uint16", "loopbackUDP,omitempty"},
 		{"NativeToken", "string", "nativeToken,omitempty"}, {"NativeAuthorized", "bool", "nativeAuthorized,omitempty"},
 		{"NativeUnavailable", "bool", "nativeUnavailable,omitempty"}, {"PluginSource", "string", "pluginSource,omitempty"},
@@ -269,6 +270,24 @@ func TestPluginsAPIListIsSortedOwnedBoundedAndAllowlisted(t *testing.T) {
 	defer fake.mu.Unlock()
 	if fake.configCalls != 0 {
 		t.Fatalf("List construction called PluginConfig %d times", fake.configCalls)
+	}
+}
+
+func TestConfigFormReadAndValidation(t *testing.T) {
+	min, max := int32(1), int32(65535)
+	form := &plugins.ConfigForm{Fields: []plugins.ConfigField{{Key: "port", Type: "integer", Min: &min, Max: &max, Default: "9015", En: "Port", Zh: "端口"}}}
+	fake := &fakePluginsBackend{snapshots: []plugins.RuntimeSnapshot{{ID: "sample", ConfigForm: form}}, configs: map[string]pluginapi.Config{"sample": {}}}
+	api := attachedPluginsAPI(t, context.Background(), fake)
+	response := api.GetConfig("sample")
+	if response.Form == nil || !api.List().Plugins[0].HasConfigForm {
+		t.Fatal(response)
+	}
+	*response.Form.Fields[0].Max = 99999
+	if api.UpdateConfig("sample", 0, `{"port":65536}`).Problem == nil || len(fake.updateCalls) != 0 {
+		t.Fatal("invalid port persisted")
+	}
+	if result := api.UpdateConfig("sample", 0, `{"port":9016}`); result.Problem != nil || len(fake.updateCalls) != 1 {
+		t.Fatal(result)
 	}
 }
 

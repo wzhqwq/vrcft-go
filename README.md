@@ -29,6 +29,8 @@ To update a local plugin, select a ZIP with the same ID. Compare the publisher, 
 
 Try [Loopback Eye](examples/loopback/README.md) to build a restricted plugin and test left eye openness from simulated UDP input without hardware.
 
+Use **Plugins → Plugin settings** on drivers with a [configuration form](docs/plugin-forms.md). You can edit a disabled plugin without granting access. Save the UDP port for Steam Link or PICO Connect and check device status. A busy port may prevent a running driver from applying the saved value.
+
 
 1. Build the desktop app with `./build/build-desktop.ps1` in PowerShell. The output is `build/bin/vrcft-go2.exe`, with the included plugins under `build/bin/plugins/`. You can also use `./build/build-desktop.ps1 -NSIS` to create an installer when NSIS is available. See [build instructions](build/README.md) for the artifact layout.
 2. Open **Overview → Device setup**. Select Steam Link or PICO Connect, check the port and follow the device instructions. Review access before enabling the plugin. Choose **Test input** to check for new frames without VRChat. Closing the dialog ends the test and leaves the plugin enabled. Check the Avatar OSC directory and optional fallback in **Settings**.

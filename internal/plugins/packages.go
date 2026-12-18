@@ -73,6 +73,9 @@ func (m *pluginManager) InstallPackage(ctx context.Context, id, path, digest str
 	if reuse {
 		pref.Config = next.Plugins[id].Config.Clone()
 	}
+	if !p.Manifest.ConfigForm.Accepts(pref.Config.Data) {
+		return ErrInvalidState
+	}
 	next.Plugins[id] = pref
 	supervisor, err := m.deps.newSupervisor(m.permissionSupervisorConfig(p, pref, permission))
 	if err != nil {

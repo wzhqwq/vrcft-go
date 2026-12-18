@@ -53,6 +53,9 @@ func (m *pluginManager) UpdatePackage(ctx context.Context, id, token, path, dige
 	if p.Manifest.ID != id || p.Managed == nil || p.Managed.Gate == nil || p.Managed.Gate == old.gate {
 		return ErrInvalidState
 	}
+	if !p.Manifest.ConfigForm.Accepts(pref.Config.Data) {
+		return ErrInvalidState
+	}
 	permission := newNativePermission(p.Managed.Gate, p, pref.InstalledAt)
 	if err = permission.change(permission.token, true, mode); err != nil {
 		return err

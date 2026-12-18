@@ -29,6 +29,8 @@ VRCFaceTracking-Go 是对 [VRCFaceTracking](https://github.com/benaclejames/VRCF
 
 [Loopback Eye 示例](examples/loopback/README.md)演示了如何打包、安装和测试受限插件。它接收本机 UDP 数据并生成左眼睁开度，无需连接设备。
 
+在“插件”页点击**插件设置**即可编辑支持[声明式表单](docs/plugin-forms.md)的插件。停用时也可以编辑，无需授予运行权限。修改 Steam Link 或 PICO Connect 的 UDP 监听端口并保存后，请检查设备状态。端口被占用时，驱动可能无法应用新值。
+
 
 1. 在 PowerShell 中运行 `./build/build-desktop.ps1` 构建桌面应用。生成的程序位于 `build/bin/vrcft-go2.exe`，内置 Steam Link 插件位于 `build/bin/plugins/steamlink/`。如已安装 NSIS，也可以运行 `./build/build-desktop.ps1 -NSIS` 制作安装包。产物目录详见[构建说明](build/README.md)。
 2. 打开**概览 → 设备设置**，选择 Steam Link 或 PICO Connect，核对端口并按提示检查设备。确认权限并启用后，点击**测试输入**即可在未启动 VRChat 时检查新帧。关闭弹窗会结束测试，插件保持启用。在“设置”中检查 Avatar OSC 目录，必要时指定备用 Avatar 配置。

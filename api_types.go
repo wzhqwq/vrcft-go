@@ -100,6 +100,7 @@ type PluginListResponse struct {
 }
 
 type PluginDTO struct {
+	HasConfigForm        bool                      `json:"hasConfigForm,omitempty"`
 	SupportsRestricted   bool                      `json:"supportsRestricted,omitempty"`
 	RestrictedAuthorized bool                      `json:"restrictedAuthorized,omitempty"`
 	LoopbackUDP          uint16                    `json:"loopbackUDP,omitempty"`
@@ -141,12 +142,13 @@ type PluginTroubleshootingDTO struct {
 }
 
 type PluginConfigResponse struct {
-	Revision       uint64    `json:"revision"`
-	UpdatedAt      time.Time `json:"updatedAt"`
-	PluginID       string    `json:"pluginId"`
-	ConfigRevision uint64    `json:"configRevision"`
-	Data           string    `json:"data"`
-	Problem        *Problem  `json:"problem,omitempty"`
+	Form           *plugins.ConfigForm `json:"form,omitempty"`
+	Revision       uint64              `json:"revision"`
+	UpdatedAt      time.Time           `json:"updatedAt"`
+	PluginID       string              `json:"pluginId"`
+	ConfigRevision uint64              `json:"configRevision"`
+	Data           string              `json:"data"`
+	Problem        *Problem            `json:"problem,omitempty"`
 }
 
 type PluginMutationResponse struct {
@@ -256,6 +258,7 @@ func pluginDTO(snapshot plugins.RuntimeSnapshot) PluginDTO {
 		LastEnabledAt:       optionalTime(snapshot.LastEnabledAt),
 		LastError:           boundedMessage(snapshot.LastError),
 		DeviceStatus:        pluginDeviceStatusDTO(snapshot.DeviceStatus),
+		HasConfigForm:       snapshot.ConfigForm != nil,
 		Troubleshooting:     pluginTroubleshootingDTO(snapshot.Troubleshooting),
 	}
 }

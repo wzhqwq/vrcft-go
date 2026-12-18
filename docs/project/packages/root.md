@@ -67,6 +67,8 @@ blockers:
 ---
 # Package: root
 
+The plugin list exposes hasConfigForm. GetConfig returns a cloned form and saved document on demand. UpdateConfig checks the revision and field constraints before forwarding a write. See the [form contract](../../plugin-forms.md).
+
 ## Purpose
 Provide the M7 Wails executable entry point, own the composed backend lifecycle, and expose three bounded diagnostic/configuration modules to Wails.
 ## Responsibilities

@@ -61,6 +61,7 @@ export const copy = {
     },
   },
   pluginCard: {
+    configure: '插件设置',
     local: '本地 ZIP', importZip: '从 ZIP 安装', inspect: '正在检查插件包…', install: '安装并保持停用',
     identical: '所选插件包与当前安装的内容相同。', reviewUpdate: '确认替换本地插件',
     currentPackage: '当前安装', candidate: '所选 ZIP', publisherChanged: '发布者已变化，请重新核对来源。',

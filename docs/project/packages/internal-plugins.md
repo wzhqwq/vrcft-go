@@ -80,6 +80,8 @@ blockers:
 ---
 # Package: internal/plugins
 
+The optional manifest configForm declares bounded integer, boolean and choice settings. The manager checks writes, retained settings reuse and replacement compatibility. Snapshot copies own their bounds and option slices. See the [form contract](../../plugin-forms.md).
+
 ## Purpose
 Discover configured builtin and development plugins, retain their user preferences, and supervise each plugin process as an authenticated Host session.
 

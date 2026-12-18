@@ -99,6 +99,7 @@ export interface PackagePreviewWire {
 }
 
 export interface PluginWire {
+  hasConfigForm?: boolean
   supportsRestricted?: boolean
   restrictedAuthorized?: boolean
   loopbackUDP?: number
@@ -129,7 +130,19 @@ export interface PluginWire {
 	troubleshooting?: {'en-US': string[]; 'zh-CN': string[]}
 }
 
+export interface PluginField {
+  key: string
+  type: string
+  'en-US': string
+  'zh-CN': string
+  default: string
+  min?: number
+  max?: number
+  options?: string[]
+}
+
 export interface PluginConfigWire {
+  form?: {fields: PluginField[]}
   revision: number
   updatedAt: string
   pluginId: string

@@ -62,10 +62,12 @@ type RuntimeSnapshot struct {
 	RestartCount        int
 	LastError           string
 	DeviceStatus        pluginapi.DeviceStatus
+	ConfigForm          *ConfigForm
 	Troubleshooting     Troubleshooting
 }
 
 func (s RuntimeSnapshot) clone() RuntimeSnapshot {
+	s.ConfigForm = s.ConfigForm.Clone()
 	s.Troubleshooting = s.Troubleshooting.clone()
 	return s
 }

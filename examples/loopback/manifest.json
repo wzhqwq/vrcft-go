@@ -7,5 +7,10 @@
   "protocolMin": 1,
   "protocolMax": 1,
   "entrypoint": "loopback.exe",
-  "capabilities": 1
+  "capabilities": 1,
+  "configForm": {
+    "fields": [
+      {"key": "invert", "type": "boolean", "default": "false", "en-US": "Invert openness", "zh-CN": "反转睁眼程度"}
+    ]
+  }
 }

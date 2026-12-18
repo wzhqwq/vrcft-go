@@ -99,7 +99,9 @@ func (api *PluginsAPI) GetConfig(pluginID string) PluginConfigResponse {
 		return api.pluginConfigFailure(pluginID, errors.New("plugin configuration violates the public boundary"))
 	}
 	envelope := api.store.snapshot()
+	snapshot, _ := findPluginSnapshot(command.backend.Plugins(), pluginID)
 	return PluginConfigResponse{
+		Form:           snapshot.ConfigForm.Clone(),
 		Revision:       envelope.Revision,
 		UpdatedAt:      envelope.UpdatedAt,
 		PluginID:       pluginID,
@@ -207,6 +209,10 @@ func (api *PluginsAPI) UpdateConfig(pluginID string, expectedConfigRevision uint
 	}
 	if expectedConfigRevision != current.Revision {
 		return api.pluginMutationFailure(pluginID, plugins.ErrConfigRevisionConflict, current.Revision)
+	}
+	snapshot, _ := findPluginSnapshot(command.backend.Plugins(), pluginID)
+	if !snapshot.ConfigForm.Accepts(encoded) {
+		return api.pluginMutationFailure(pluginID, pluginDataValidation("does not match declared fields"), current.Revision)
 	}
 	if current.Revision == math.MaxUint64 {
 		return api.pluginMutationFailure(pluginID, userconfig.ErrRevisionExhausted, current.Revision)

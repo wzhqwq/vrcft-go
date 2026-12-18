@@ -46,6 +46,36 @@ function fixture(initial = state()) {
 }
 
 describe('PluginsPage', () => {
+  it('edits typed settings with bounds and the loaded revision, retaining drafts on conflict', async () => {
+    const item = plugin('steamlink', {hasConfigForm:true})
+    const {module} = fixture(state({visiblePlugins:[item]}))
+    module.getConfig = vi.fn(async () => ({
+      pluginId:item.id, revision:9, updatedAt:'', configRevision:3, data:'{"port":9016}',
+      form:{fields:[
+        {key:'port',type:'integer',min:1,max:65535,default:'9015','en-US':'Port','zh-CN':'监听端口'},
+        {key:'share',type:'boolean',default:'false','en-US':'Share','zh-CN':'共享'},
+        {key:'mode',type:'choice',default:'a',options:['a','b'],'en-US':'Mode','zh-CN':'模式'},
+      ]},
+    }))
+    module.updateConfig = vi.fn(async () => ({pluginId:item.id, revision:10, updatedAt:'', problem:{code:'conflict',message:''}}))
+    render(PluginsPage, {props:{plugins:module}})
+    expect(module.getConfig).not.toHaveBeenCalled()
+    await fireEvent.click(screen.getByRole('button',{name:'插件设置'}))
+    const port = await screen.findByRole('spinbutton',{name:'监听端口'})
+    expect(port).toHaveValue(9016)
+    await fireEvent.click(screen.getByRole('button',{name:'恢复默认值'}))
+    expect(port).toHaveValue(9015)
+    await fireEvent.input(port,{target:{value:'65536'}})
+    const save = screen.getByRole('button',{name:'保存配置'})
+    expect(save).toBeDisabled()
+    await fireEvent.input(port,{target:{value:'9020'}})
+    await fireEvent.click(screen.getByRole('checkbox',{name:'共享'}))
+    await fireEvent.change(screen.getByRole('combobox',{name:'模式'}),{target:{value:'b'}})
+    await fireEvent.click(save)
+    expect(module.updateConfig).toHaveBeenCalledWith(item.id,3,'{"port":9020,"share":true,"mode":"b"}')
+    await screen.findByText(/配置已在其他位置更改/)
+    expect(port).toHaveValue(9020)
+  })
   it('compares package permissions and requires fresh approval for replacement', async () => {
     const injected = fixture(state({visiblePlugins: []}))
     const candidate = {token:'review', id:'camera', name:'Camera', version:'2.0.0', publisher:'Next', digest:'abc',

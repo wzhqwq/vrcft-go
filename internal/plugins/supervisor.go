@@ -311,6 +311,7 @@ func newPluginSupervisor(config pluginSupervisorConfig) (pluginSupervisor, error
 		State:                  StateStopped,
 		ConfigRevision:         config.Preference.Config.Revision,
 		SubscriptionGeneration: config.Subscription.Generation,
+		ConfigForm:             config.Plugin.Manifest.ConfigForm.Clone(),
 		Troubleshooting:        guide,
 	}
 	supervisor.snapshot.Store(initial)

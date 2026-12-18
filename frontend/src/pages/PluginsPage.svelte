@@ -1,4 +1,5 @@
 <script lang="ts">
+  import PluginConfigDialog from './PluginConfigDialog.svelte'
   import {copy} from '../copy/index.svelte.js'
   import {copyText} from '../lib/presentation/clipboard.js'
   import {Button, Dialog, TextField} from '../lib/components/ui/index.js'
@@ -19,6 +20,7 @@
   let {plugins}: Props = $props()
   let preview = $state<PackagePreviewWire>({})
   let open = $state(false)
+  let configuring = $state<{id:string; name:string} | null>(null)
   let busy = $state(false)
   let reuse = $state(false)
   let notice = $state('')
@@ -152,6 +154,9 @@
     {/if}
   </Dialog>
 
+  {#if configuring}
+    <PluginConfigDialog {plugins} {...configuring} onClose={() => { configuring = null }} />
+  {/if}
   {#if plugins.state.status === 'loading'}
     <StatusCard title={copy.text.pluginList} label={copy.state.loading} tone="neutral" loading loadingLabel={copy.text.readPluginList} />
   {:else}
@@ -204,6 +209,7 @@
           <ResponsiveGrid columns={3} class="items-start">
             {#each plugins.state.visiblePlugins as plugin (plugin.id)}
               <PluginCard {...plugin} loading={plugins.state.pendingIds.has(plugin.id)}
+                onConfigure={plugin.hasConfigForm && plugins.getConfig && plugins.updateConfig ? () => { configuring = {id:plugin.id, name:plugin.name} } : undefined}
                 error={plugin.lastError} problem={plugins.state.problems.get(plugin.id)}
                 onAccess={(token, allow) => { void plugins.setNativeAccess(plugin.id, token, allow) }}
                 onRestricted={(token) => { void plugins.setRestrictedAccess?.(plugin.id, token) }}

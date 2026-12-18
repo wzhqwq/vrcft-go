@@ -25,6 +25,7 @@ const (
 )
 
 type Manifest struct {
+	ConfigForm      *ConfigForm              `json:"configForm,omitempty"`
 	SchemaVersion   int                      `json:"schemaVersion"`
 	ID              string                   `json:"id"`
 	Name            string                   `json:"name"`
@@ -75,6 +76,9 @@ func (m Manifest) Validate() error {
 	}
 	if err := validateEntrypoint(m.Entrypoint); err != nil {
 		return fmt.Errorf("%w: %w", ErrInvalidManifest, err)
+	}
+	if !m.ConfigForm.valid() {
+		return fmt.Errorf("%w: invalid configuration form", ErrInvalidManifest)
 	}
 	if m.Troubleshooting != nil {
 		if err := m.Troubleshooting.Validate(); err != nil {

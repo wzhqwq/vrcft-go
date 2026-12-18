@@ -20,11 +20,12 @@
     onRestricted?: (token: string) => void;
     onAccess?: (token: string, allow: boolean) => void;
     onRemove?: (token: string) => void;
+    onConfigure?: () => void;
     loading?: boolean; error?: string; problem?: ProblemView;
     onCommand?: (command: PluginCardCommand) => void;
     onCopyDiagnostic?: (text: string) => void;
   };
-  let {supportsRestricted, restrictedAuthorized, loopbackUDP, onRestricted,
+  let {supportsRestricted, restrictedAuthorized, loopbackUDP, onRestricted, onConfigure,
     nativeToken, nativeAuthorized, nativeUnavailable, pluginSource, version, onAccess, onRemove,
     id, name, description, enabled, active = false, state: lifecycle = '', capabilities = [], frameRate = 0,
 	deviceStatus, troubleshooting, restartCount = 0, loading = false, error, problem, onCommand, onCopyDiagnostic}: Props = $props();
@@ -79,6 +80,9 @@
     <Inline gap="sm">{#each capabilities as capability (capability)}<Badge label={capability} />{/each}</Inline>
   </div>
   <DetailList items={details} />
+  {#if onConfigure}
+    <Button label={copy.pluginCard.configure} tone="secondary" disabled={loading} onclick={onConfigure} />
+  {/if}
   {#if nativeToken && onAccess}
     {#key nativeToken}
       {@const token = nativeToken}

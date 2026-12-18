@@ -1,4 +1,4 @@
-import type {PackagePreviewWire} from '../../wails/types.js'
+import type {PackagePreviewWire, PluginConfigWire, PluginMutationWire} from '../../wails/types.js'
 import type {ProblemView} from '../../presentation/problem.js'
 import type {ModuleStatus} from '../shared/module-state.js'
 
@@ -12,6 +12,7 @@ export interface PluginQuery {
 }
 
 export interface PluginView {
+  hasConfigForm?: boolean
   supportsRestricted?: boolean
   restrictedAuthorized?: boolean
   loopbackUDP?: number
@@ -85,6 +86,8 @@ export interface PluginsModule {
   setRestrictedAccess?(pluginId: string, token: string): Promise<void>
   checkDevice?(id: string): Promise<{port: number; process: string; protocol: string}>
   startInputTest?(channels: string[]): Promise<() => void>
+  getConfig?(id: string): Promise<PluginConfigWire>
+  updateConfig?(id: string, revision: number, data: string): Promise<PluginMutationWire>
   previewPackage?(): Promise<PackagePreviewWire>
   updatePackage?(token: string, mode: 'restricted' | 'native'): Promise<string>
   installPackage?(token: string, reuse: boolean): Promise<boolean>
