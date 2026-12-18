@@ -29,6 +29,7 @@ export interface RuntimePort {
 
 export interface PluginsPort {
   setRestrictedAccess?(pluginId: string, token: string): Promise<PluginMutationWire>
+  checkIntegrity?(id: string, token: string): Promise<string>
   checkDevice?(id: string): Promise<{port: number; process: string; protocol: string}>
   getConfig?(id: string): Promise<PluginConfigWire>
   updateConfig?(id: string, revision: number, data: string): Promise<PluginMutationWire>

@@ -39,6 +39,7 @@ type ManagedPackage struct {
 }
 
 type PackageManager interface {
+	CheckIntegrity(ctx context.Context, id, token string) string
 	UpdatePackage(ctx context.Context, id, token, path, digest string, mode pluginaccess.Mode) error
 	Manager
 	SetNativeAccess(context.Context, string, string, bool) error

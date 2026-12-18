@@ -20,6 +20,9 @@ import (
 // Native directory plugins predate package metadata. Bind consent to every
 // regular file, including dependencies, and to this catalog installation.
 type nativePermission struct {
+	verifyErr      error
+	crashPaused    bool
+	pauseFailed    bool
 	cleanupPending bool
 	mu             sync.Mutex
 	gate           *pluginaccess.Gate
@@ -44,11 +47,13 @@ func newNativePermission(gate *pluginaccess.Gate, p InstalledPlugin, installed t
 		candidate := r.request
 		candidate.Mode = pluginaccess.Restricted
 		candidate.LoopbackUDP = p.Managed.UDPPort
-		if gate.Check(candidate) == nil {
+		if err := gate.Check(candidate); err == nil || errors.Is(err, pluginaccess.ErrPaused) {
 			r.request = candidate
 		}
 	}
-	r.authorized = gate.Check(r.request) == nil
+	err := gate.Check(r.request)
+	r.crashPaused = errors.Is(err, pluginaccess.ErrPaused)
+	r.authorized = err == nil
 	return r
 }
 
@@ -118,6 +123,7 @@ func directoryDigest(p InstalledPlugin) ([32]byte, error) {
 func (r *nativePermission) refresh() bool {
 	if managed := r.plugin.Managed; managed != nil {
 		req, err := managed.Verify()
+		r.verifyErr = err
 		if err == nil && r.request.Mode == pluginaccess.Restricted && managed.Restricted {
 			req.Mode = pluginaccess.Restricted
 			req.LoopbackUDP = managed.UDPPort
@@ -144,6 +150,8 @@ func (r *nativePermission) overlay(s RuntimeSnapshot) RuntimeSnapshot {
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	s.CrashPaused = r.crashPaused
+	s.PauseFailed = r.pauseFailed
 	s.NativeToken = r.token
 	if managed := r.plugin.Managed; managed != nil {
 		s.PackagePublisher = managed.Publisher
@@ -204,8 +212,25 @@ func (r *nativePermission) change(token string, allow bool, mode pluginaccess.Mo
 			return err
 		}
 	}
+	r.crashPaused = false
+	r.pauseFailed = false
 	r.token = rand.Text()
 	return nil
+}
+
+func (r *nativePermission) pauseAfterCrashes() {
+	if r == nil {
+		return
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if !r.authorized {
+		return
+	}
+	r.authorized = false
+	r.crashPaused = true
+	r.pauseFailed = r.gate.Pause(r.request) != nil
+	r.token = rand.Text()
 }
 
 func (m *pluginManager) SetNativeAccess(ctx context.Context, id, token string, allow bool) error {

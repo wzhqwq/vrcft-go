@@ -27,6 +27,8 @@ checks:
 ---
 # Subsystem: frontend
 
+Plugin cards distinguish repeated failure from a failure to save the pause. Manual file checks report bounded results for the reviewed installation without exposing local paths or granting access. A directory comparison alone cannot establish publisher identity.
+
 In safe mode Overview and Plugins explain the paused session. Hide setup, installation, enablement and grant actions. Keep disabling, revocation and removal available. Pending cleanup is a problem state with a retry action.
 
 Plugin repository browsing starts only on explicit request. Search uses the loaded index. Download opens the shared install or replacement review. Dismissal releases a pending download. See [plugin repositories](../../plugin-repositories.md).

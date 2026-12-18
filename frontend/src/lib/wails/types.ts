@@ -107,6 +107,8 @@ export interface PackagePreviewWire {
 }
 
 export interface PluginWire {
+  crashPaused?: boolean
+  pauseFailed?: boolean
   cleanupPending?: boolean
   repository?: string
   hasConfigForm?: boolean

@@ -347,6 +347,7 @@ func (m *pluginManager) permissionSupervisorConfig(plugin InstalledPlugin, prefe
 				onLog:            callbacks.Log,
 			})
 		},
+		OnRestartLimit: permission.pauseAfterCrashes,
 		Publish: func(snapshot RuntimeSnapshot) {
 			m.publishSnapshot(id, snapshot)
 		},

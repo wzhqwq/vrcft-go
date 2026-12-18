@@ -80,6 +80,32 @@ func (api *PluginsAPI) List() PluginListResponse {
 	return pluginListResponse(envelope, envelope.Problem)
 }
 
+// CheckIntegrity accepts only a displayed instance and returns bounded status codes.
+func (api *PluginsAPI) CheckIntegrity(id, token string) string {
+	if validatePublicPluginID(id) != nil || token == "" || len(token) > 64 {
+		return "stale"
+	}
+	cmd, err := api.admitFor(id, time.Minute)
+	if err != nil {
+		return "failed"
+	}
+	defer cmd.release()
+	owner, ok := cmd.backend.(interface {
+		CheckIntegrity(context.Context, string, string) string
+	})
+	if !ok {
+		return "failed"
+	}
+	result := owner.CheckIntegrity(cmd.ctx, id, token)
+	api.refreshBackend(cmd.backend, cmd.generation, false)
+	switch result {
+	case "verified", "unchanged", "changed", "unavailable", "grant_changed", "stale", "missing", "unexpected", "checksum", "rediscover":
+		return result
+	default:
+		return "failed"
+	}
+}
+
 // GetConfig is the sole plugin API method that returns plugin-owned JSON.
 func (api *PluginsAPI) GetConfig(pluginID string) PluginConfigResponse {
 	if err := validatePublicPluginID(pluginID); err != nil {

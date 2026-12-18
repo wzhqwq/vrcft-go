@@ -50,6 +50,8 @@ checks:
 ---
 # Package: internal/application
 
+Manual integrity checks delegate to the plugin manager using the displayed review token. The application removes tracking for a failed installation without rewriting its enabled preference.
+
 Safe mode allows directory discovery to skip damaged entries. Remove the tracking source when a managed uninstall succeeds or has retired the installation with cleanup pending.
 
 ## Purpose

@@ -101,6 +101,8 @@ type PluginListResponse struct {
 }
 
 type PluginDTO struct {
+	CrashPaused          bool                      `json:"crashPaused,omitempty"`
+	PauseFailed          bool                      `json:"pauseFailed,omitempty"`
 	CleanupPending       bool                      `json:"cleanupPending,omitempty"`
 	Repository           string                    `json:"repository,omitempty"`
 	HasConfigForm        bool                      `json:"hasConfigForm,omitempty"`
@@ -241,6 +243,8 @@ func pluginDTO(snapshot plugins.RuntimeSnapshot) PluginDTO {
 		NativeAuthorized:    snapshot.NativeAuthorized,
 		NativeUnavailable:   snapshot.NativeUnavailable,
 		Repository:          snapshot.Repository,
+		CrashPaused:         snapshot.CrashPaused,
+		PauseFailed:         snapshot.PauseFailed,
 		CleanupPending:      snapshot.CleanupPending,
 		PluginSource:        snapshot.PluginSource,
 		ID:                  snapshot.ID,

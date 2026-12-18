@@ -44,6 +44,10 @@ The Steam Link plugin implements a documented OSC profile. Production testing wi
 
 ## Recover from a plugin failure
 
+After five consecutive retryable failures, automatic restarts pause for that plugin. The app remembers the pause across launches. If saving the pause fails, disable the plugin before closing the app. Check its settings and files before granting access again.
+
+In **Plugins**, choose **Check file integrity** to compare files with the installation record or the directory snapshot. A failed check on an authorized installation stops the plugin and keeps your enabled preference. The check runs on demand, grants no access and cannot verify the publisher.
+
 Close the app and run `.\vrcft-go2.exe --safe-mode` in PowerShell from the installation directory. This launch skips invalid directory entries and pauses all plugins while preserving enabled preferences. In **Plugins**, disable a faulty entry, revoke access or uninstall a managed plugin. Start normally to resume enabled and authorized plugins. Repair invalid built-in or development files in their original locations before normal startup.
 
 If Windows holds files open during uninstall, the plugin stays disabled and loses its grant. Close the program holding the files and choose **Retry cleanup**, or restart to retry automatically. Settings are retained.

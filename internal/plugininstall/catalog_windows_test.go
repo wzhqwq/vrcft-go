@@ -90,9 +90,32 @@ func TestLiveInstall(t *testing.T) {
 	if !ok || current.NativeUnavailable {
 		t.Fatal(current)
 	}
+	check := func(want string) {
+		t.Helper()
+		current, _ = m.Get("sample")
+		if got := m.CheckIntegrity(t.Context(), "sample", current.NativeToken); got != want {
+			t.Fatalf("got %q, want %q", got, want)
+		}
+	}
+	check("verified")
+	payload := filepath.Join(store.path("sample"), "payload")
+	executable := filepath.Join(payload, "sample.exe")
+	if err = os.Remove(executable); err != nil {
+		t.Fatal(err)
+	}
+	check("missing")
+	if err = os.WriteFile(executable, append(data, 0), 0600); err != nil {
+		t.Fatal(err)
+	}
+	check("checksum")
+	if err = os.WriteFile(executable, data, 0600); err != nil {
+		t.Fatal(err)
+	}
 	if err = os.WriteFile(filepath.Join(store.path("sample"), "payload", "extra.dll"), data[:12], 0600); err != nil {
 		t.Fatal(err)
 	}
+	check("unexpected")
+	current, _ = m.Get("sample")
 	if err = m.SetNativeAccess(t.Context(), "sample", current.NativeToken, true); err == nil {
 		t.Fatal("tampered plugin authorized")
 	}

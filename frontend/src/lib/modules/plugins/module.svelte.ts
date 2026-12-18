@@ -149,6 +149,12 @@ export function createPluginsModule(port: PluginsPort, processing?: Pick<Process
       }).page
     },
     checkDevice: port.checkDevice ? id => port.checkDevice!(id) : undefined,
+    checkIntegrity: port.checkIntegrity ? async (id, token) => {
+      if (disposed || operations.has(id)) return 'stale'
+      const result = await port.checkIntegrity!(id, token)
+      await refresh()
+      return result
+    } : undefined,
     async startInputTest(channels) {
       if (disposed || !processing?.startPreview || !processing.stopPreview) throw new Error('Input preview unavailable')
       const result = await processing.startPreview(channels, null)

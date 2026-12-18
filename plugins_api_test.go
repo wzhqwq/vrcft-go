@@ -175,7 +175,7 @@ func TestPluginsAPIExposesOnlyApprovedWailsMethods(t *testing.T) {
 	for index := 0; index < typeOfAPI.NumMethod(); index++ {
 		got = append(got, typeOfAPI.Method(index).Name)
 	}
-	want := []string{"CheckDevice", "DiscardPackage", "GetConfig", "InstallPackage", "List", "ListRepository", "PreviewPackage", "PreviewRelease", "SetEnabled", "SetNativeAccess", "SetRestrictedAccess", "UninstallPackage", "UpdateConfig", "UpdatePackage"}
+	want := []string{"CheckDevice", "CheckIntegrity", "DiscardPackage", "GetConfig", "InstallPackage", "List", "ListRepository", "PreviewPackage", "PreviewRelease", "SetEnabled", "SetNativeAccess", "SetRestrictedAccess", "UninstallPackage", "UpdateConfig", "UpdatePackage"}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("exported PluginsAPI methods = %v, want %v", got, want)
 	}
@@ -184,6 +184,7 @@ func TestPluginsAPIExposesOnlyApprovedWailsMethods(t *testing.T) {
 		name, typeName, jsonTag string
 	}
 	wantFields := []fieldContract{
+		{"CrashPaused", "bool", "crashPaused,omitempty"}, {"PauseFailed", "bool", "pauseFailed,omitempty"},
 		{"CleanupPending", "bool", "cleanupPending,omitempty"},
 		{"Repository", "string", "repository,omitempty"},
 		{"HasConfigForm", "bool", "hasConfigForm,omitempty"},

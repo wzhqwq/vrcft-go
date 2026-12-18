@@ -14,6 +14,36 @@ func fixture() Request {
 	return Request{PluginID: "tracker", Installation: "install-1", Digest: sha256.Sum256([]byte("v1")), Mode: Restricted, LoopbackUDP: 9015}
 }
 
+func TestCrashPauseRequiresFreshApproval(t *testing.T) {
+	dir := t.TempDir()
+	g := New(dir)
+	req := fixture()
+	if err := g.Confirm(req); err != nil {
+		t.Fatal(err)
+	}
+	stale := req
+	stale.Installation = "other"
+	if err := g.Pause(stale); err == nil || g.Check(req) != nil {
+		t.Fatal("stale request paused current installation")
+	}
+	if err := g.Pause(req); err != nil {
+		t.Fatal(err)
+	}
+	g = New(dir)
+	if !errors.Is(g.Check(req), ErrPaused) || errors.Is(g.Check(stale), ErrPaused) {
+		t.Fatal("pause must match exactly")
+	}
+	if _, err := g.Start(t.Context(), req); !errors.Is(err, ErrNotAuthorized) {
+		t.Fatal(err)
+	}
+	if err := g.Confirm(req); err != nil || g.Check(req) != nil {
+		t.Fatal(err)
+	}
+	if err := g.Revoke(req.PluginID); err != nil || errors.Is(g.Check(req), ErrPaused) {
+		t.Fatal(err)
+	}
+}
+
 func TestAuthorizationIsExplicitAndBoundToInstallation(t *testing.T) {
 	dir := t.TempDir()
 	gate := New(dir)

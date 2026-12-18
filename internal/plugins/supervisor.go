@@ -129,6 +129,7 @@ type supervisorSessionFactory func(
 ) pluginSession
 
 type pluginSupervisorConfig struct {
+	OnRestartLimit     func()
 	Plugin             InstalledPlugin
 	Preference         PluginPreference
 	Active             bool
@@ -442,7 +443,7 @@ func (s *serializedPluginSupervisor) handleCommand(
 	}
 	switch command.kind {
 	case supervisorEnable:
-		if state.snapshot.Enabled {
+		if state.snapshot.Enabled && state.snapshot.State != StateCrashed {
 			if state.snapshot.State == StateStopped && state.session == nil {
 				s.startSession(state)
 			}
@@ -451,6 +452,7 @@ func (s *serializedPluginSupervisor) handleCommand(
 			return false
 		}
 		state.snapshot.Enabled = true
+		state.snapshot.ConsecutiveFailures = 0
 		state.snapshot.LastError = ""
 		s.publish(state)
 		if state.session == nil && state.stopIntent == supervisorStopNone {
@@ -909,6 +911,9 @@ func (s *serializedPluginSupervisor) handleSessionResult(
 	s.clearRuntimeMetrics(&state.snapshot)
 	if !state.snapshot.Enabled || state.snapshot.ConsecutiveFailures >= s.config.Restart.MaxFailures {
 		if state.snapshot.ConsecutiveFailures >= s.config.Restart.MaxFailures {
+			if s.config.OnRestartLimit != nil {
+				s.config.OnRestartLimit()
+			}
 			state.snapshot.LastError = ErrRestartLimitReached.Error()
 		}
 		state.snapshot.State = StateCrashed

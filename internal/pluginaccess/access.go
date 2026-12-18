@@ -25,6 +25,14 @@ const (
 )
 
 var ErrNotAuthorized = errors.New("plugin requires explicit authorization")
+var ErrPaused = fmt.Errorf("%w: paused after repeated failures", ErrNotAuthorized)
+
+// The normal record preserves the original grant encoding. Older hosts
+// reject a paused record because they require exact canonical bytes.
+type grantRecord struct {
+	Request
+	Paused bool `json:",omitempty"`
+}
 
 // Request must be reconstructed by the host from verified files at every launch.
 // Installation is host-assigned and changes on reinstall. No publisher claims
@@ -66,6 +74,28 @@ func (g *Gate) Confirm(r Request) error {
 	}
 	g.mu.Lock()
 	defer g.mu.Unlock()
+	return g.write(grantRecord{Request: r})
+}
+
+// Pause replaces only the exact current grant after the retry budget runs out.
+func (g *Gate) Pause(r Request) error {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if !r.valid() || !filepath.IsAbs(g.dir) || g.blocked[r.PluginID] {
+		return ErrNotAuthorized
+	}
+	if err := g.check(r); err != nil {
+		return err
+	}
+	g.stop(r.PluginID)
+	if err := g.write(grantRecord{Request: r, Paused: true}); err != nil {
+		g.blocked[r.PluginID] = true
+		return err
+	}
+	return nil
+}
+
+func (g *Gate) write(r grantRecord) error {
 	if err := os.MkdirAll(g.dir, 0700); err != nil {
 		return err
 	}
@@ -187,9 +217,16 @@ func (g *Gate) check(r Request) error {
 	if err != nil {
 		return err
 	}
-	got, err := io.ReadAll(io.LimitReader(f, int64(len(want)+1)))
+	paused, err := json.Marshal(grantRecord{Request: r, Paused: true})
 	if err != nil {
 		return err
+	}
+	got, err := io.ReadAll(io.LimitReader(f, int64(len(paused)+1)))
+	if err != nil {
+		return err
+	}
+	if bytes.Equal(paused, got) {
+		return ErrPaused
 	}
 	if !bytes.Equal(want, got) {
 		return ErrNotAuthorized

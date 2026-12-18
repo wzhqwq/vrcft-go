@@ -80,6 +80,8 @@ blockers:
 ---
 # Package: internal/plugins
 
+Exhausting the retry budget pauses the matching grant and rotates the review token. Fresh authorization allows a new retry budget. Manual integrity checks serialize with control operations for the displayed installation. A changed or unreadable authorized installation loses its grant and stops without changing the enabled preference. Checks never start a process.
+
 SafeMode forces the initial supervisor preference off without rewriting the saved preference. Reject enable, grant, restart and trial replacement in this mode. Keep disable, revocation and uninstall available. Pending cleanup entries cannot acquire a grant.
 
 The manager passes host-selected repository provenance to installation and trial preparation. Origin has no role in mode choice or authorization. See [plugin repositories](../../plugin-repositories.md).

@@ -1,5 +1,5 @@
 import {EventsOn} from '../../../wailsjs/runtime/runtime'
-import {CheckDevice, ListRepository, PreviewRelease, DiscardPackage, GetConfig, UpdateConfig, List, SetEnabled, SetNativeAccess, SetRestrictedAccess, PreviewPackage, InstallPackage, UpdatePackage, UninstallPackage} from '../../../wailsjs/go/main/PluginsAPI'
+import {CheckDevice, CheckIntegrity, ListRepository, PreviewRelease, DiscardPackage, GetConfig, UpdateConfig, List, SetEnabled, SetNativeAccess, SetRestrictedAccess, PreviewPackage, InstallPackage, UpdatePackage, UninstallPackage} from '../../../wailsjs/go/main/PluginsAPI'
 import {GetStatus, GetDiagnostics, ReportFrontendError} from '../../../wailsjs/go/main/RuntimeAPI'
 import {Get, Save, Validate, GetProcessing, ValidateProcessing, SaveProcessing, StartProcessingPreview, UpdateProcessingPreview, StopProcessingPreview} from '../../../wailsjs/go/main/SettingsAPI'
 
@@ -28,6 +28,7 @@ export function productionPorts(): WailsPorts {
       previewRelease: token => PreviewRelease(token),
       discardPackage: token => DiscardPackage(token),
       checkDevice: id => CheckDevice(id),
+      checkIntegrity: (id, token) => CheckIntegrity(id, token),
       getConfig: id => GetConfig(id),
       updateConfig: (id, revision, data) => UpdateConfig(id, revision, data),
       previewPackage: () => PreviewPackage(),

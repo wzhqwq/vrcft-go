@@ -64,7 +64,15 @@ func (c *catalog) Scan(ctx context.Context) ([]plugins.InstalledPlugin, error) {
 		if err != nil {
 			// Keep a damaged payload removable without trusting its manifest.
 			p = plugins.InstalledPlugin{Source: "local", Manifest: plugins.Manifest{ID: r.ID, Name: r.ID}, Managed: &plugins.ManagedPackage{
-				Verify: func() (pluginaccess.Request, error) { return pluginaccess.Request{}, ErrChanged },
+				Repository: r.Repository,
+				Verify: func() (pluginaccess.Request, error) {
+					// A repaired payload still needs a fresh manifest and supervisor.
+					_, err := c.store.Request(r, pluginaccess.Native)
+					if err == nil {
+						err = plugins.ErrRediscover
+					}
+					return pluginaccess.Request{}, err
+				},
 				Remove: func() error { return c.store.Uninstall(r) },
 			}}
 		}

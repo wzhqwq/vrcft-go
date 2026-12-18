@@ -53,6 +53,66 @@ func gatedWindowsHarness(t *testing.T, behavior string) *windowsIntegrationHarne
 	return h
 }
 
+func TestCrashPauseSurvivesReload(t *testing.T) {
+	h := gatedWindowsHarness(t, "crash")
+	m := h.manager.(*pluginManager)
+	m.options.Restart.MaxFailures = 2
+	if err := m.Start(h.ctx); err != nil {
+		t.Fatal(err)
+	}
+	id := integrationPluginID
+	if err := m.SetNativeAccess(h.ctx, id, m.List()[0].NativeToken, true); err != nil {
+		t.Fatal(err)
+	}
+	s := h.waitSnapshot(func(s RuntimeSnapshot) bool { return s.State == StateCrashed })
+	if s.NativeAuthorized || !s.CrashPaused || h.launcher.startCount() != 2 {
+		t.Fatal(s)
+	}
+	p := newNativePermission(m.options.NativeGate, m.permissions[id].plugin, s.InstalledAt)
+	if p.authorized || !p.crashPaused {
+		t.Fatal("reload lost pause")
+	}
+	if err := m.Enable(h.ctx, id); err == nil {
+		t.Fatal("bypassed pause")
+	}
+	if err := m.SetNativeAccess(h.ctx, id, s.NativeToken, true); err != nil {
+		t.Fatal(err)
+	}
+	h.waitSnapshot(func(s RuntimeSnapshot) bool { return s.State == StateCrashed && h.launcher.startCount() >= 4 })
+	if h.launcher.startCount() != 4 {
+		t.Fatal("manual recovery did not reset failure budget")
+	}
+}
+
+func TestLiveIntegrityCheckStopsChangedPlugin(t *testing.T) {
+	h := gatedWindowsHarness(t, "normal")
+	m := h.manager.(*pluginManager)
+	id := integrationPluginID
+	if err := m.Start(h.ctx); err != nil {
+		t.Fatal(err)
+	}
+	if err := m.SetNativeAccess(h.ctx, id, m.List()[0].NativeToken, true); err != nil {
+		t.Fatal(err)
+	}
+	s := h.waitSnapshot(func(s RuntimeSnapshot) bool { return s.State == StateRunning })
+	if result := m.CheckIntegrity(h.ctx, id, s.NativeToken); result != "verified" {
+		t.Fatal(result)
+	}
+	if err := os.WriteFile(filepath.Join(m.permissions[id].plugin.RootDir, "extra.dll"), []byte("changed"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if result := m.CheckIntegrity(h.ctx, id, s.NativeToken); result != "changed" {
+		t.Fatal(result)
+	}
+	stopped := m.List()[0]
+	if stopped.PID != 0 || stopped.NativeAuthorized || stopped.NativeToken == s.NativeToken || !stopped.Enabled {
+		t.Fatal(stopped)
+	}
+	if result := m.CheckIntegrity(h.ctx, id, s.NativeToken); result != "stale" {
+		t.Fatal(result)
+	}
+}
+
 func TestWindowsNativeCrashRechecksFiles(t *testing.T) {
 	h := gatedWindowsHarness(t, "crash")
 	m := h.manager.(*pluginManager)

@@ -46,6 +46,19 @@ function fixture(initial = state()) {
 }
 
 describe('PluginsPage', () => {
+  it('shows a crash pause and checks the displayed installation without granting access', async () => {
+    const item = plugin('driver',{crashPaused:true, nativeToken:'instance', pluginSource:'local',state:'crashed',consecutiveFailures:5})
+    const {module,commands} = fixture(state({visiblePlugins:[item]}))
+    module.checkIntegrity = vi.fn(async () => 'verified')
+    render(PluginsPage,{props:{plugins:module}})
+    expect(screen.getByText(/已暂停自动重启/)).toBeVisible()
+    await fireEvent.click(screen.getByRole('button',{name:'检查文件完整性'}))
+    expect(module.checkIntegrity).toHaveBeenCalledWith('driver','instance')
+    await screen.findByText(/文件与安装记录一致/)
+    expect(commands.setNativeAccess).not.toHaveBeenCalled()
+    expect(commands.setEnabled).not.toHaveBeenCalled()
+    expect(screen.getByRole('button',{name:'查看运行权限'})).toBeVisible()
+  })
   it('keeps recovery actions available without offering launches in safe mode', async () => {
     const items = [
       plugin('stuck',{cleanupPending:true,nativeUnavailable:true,enabled:false,nativeToken:'retry',pluginSource:'local'}),

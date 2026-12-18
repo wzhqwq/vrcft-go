@@ -247,6 +247,7 @@
               <PluginCard {...plugin} {safeMode} loading={busy || plugins.state.pendingIds.has(plugin.id)}
                 onConfigure={plugin.hasConfigForm && plugins.getConfig && plugins.updateConfig ? () => { configuring = {id:plugin.id, name:plugin.name} } : undefined}
                 error={plugin.lastError} problem={plugins.state.problems.get(plugin.id)}
+                onIntegrity={plugins.checkIntegrity ? token => plugins.checkIntegrity!(plugin.id, token) : undefined}
                 onAccess={(token, allow) => { void plugins.setNativeAccess(plugin.id, token, allow) }}
                 onRestricted={(token) => { void plugins.setRestrictedAccess?.(plugin.id, token) }}
                 onRemove={(token) => { void changePackage({id: plugin.id, token}) }}

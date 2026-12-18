@@ -8,6 +8,24 @@ import (
 	"github.com/wzhqwq/vrcft-go/internal/plugins"
 )
 
+func (a *Application) CheckIntegrity(ctx context.Context, id, token string) string {
+	if a.requireRunning(ctx) != nil {
+		return "stale"
+	}
+	owner, ok := a.plugins.(interface {
+		CheckIntegrity(context.Context, string, string) string
+	})
+	if !ok {
+		return "failed"
+	}
+	result := owner.CheckIntegrity(ctx, id, token)
+	switch result {
+	case "changed", "grant_changed", "unavailable", "failed", "missing", "unexpected", "checksum", "rediscover":
+		a.tracking.RemoveSource(id)
+	}
+	return result
+}
+
 func (a *Application) InstallPackage(ctx context.Context, id, path, digest string, reuse bool) error {
 	if err := a.requireRunning(ctx); err != nil {
 		return err

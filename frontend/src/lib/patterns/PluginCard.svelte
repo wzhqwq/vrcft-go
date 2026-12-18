@@ -22,15 +22,33 @@
     repository?: string; safeMode?: boolean; cleanupPending?: boolean;
     onRemove?: (token: string) => void;
     onConfigure?: () => void;
+    crashPaused?: boolean; pauseFailed?: boolean;
+    onIntegrity?: (token: string) => Promise<string>;
     loading?: boolean; error?: string; problem?: ProblemView;
     onCommand?: (command: PluginCardCommand) => void;
     onCopyDiagnostic?: (text: string) => void;
   };
-  let {safeMode, cleanupPending, supportsRestricted, restrictedAuthorized, loopbackUDP, onRestricted, onConfigure,
+  let {crashPaused, pauseFailed, onIntegrity, safeMode, cleanupPending, supportsRestricted, restrictedAuthorized, loopbackUDP, onRestricted, onConfigure,
     nativeToken, nativeAuthorized, nativeUnavailable, pluginSource, version, onAccess, onRemove, repository,
     id, name, description, enabled, active = false, state: lifecycle = '', capabilities = [], frameRate = 0,
 	deviceStatus, troubleshooting, restartCount = 0, loading = false, error, problem, onCommand, onCopyDiagnostic}: Props = $props();
   let removing = $state(false)
+  let checking = $state(false)
+  let report = $state<{token?: string; code: string} | null>(null)
+
+  async function verify(token: string) {
+    if (checking || !onIntegrity) return
+    checking = true
+    report = null
+    try {
+      const code = await onIntegrity(token)
+      report = {token: nativeToken, code: code === 'verified' && pluginSource !== 'local' ? 'authorized' : code}
+    } catch {
+      report = {token, code:'failed'}
+    } finally {
+      checking = false
+    }
+  }
   const titleId = $props.id();
   const pendingId = `${titleId}-pending`;
 	let deviceUnavailable = $derived(enabled && lifecycle === 'running' && (deviceStatus?.state === 'error' || deviceStatus?.state === 'disconnected'));
@@ -92,6 +110,19 @@
       {@const source = repository || (pluginSource === 'local' ? copy.pluginCard.local : pluginSource === 'dev' ? copy.pluginCard.dev : copy.pluginCard.builtin)}
       <div class="grid gap-2 border-t border-border pt-3 text-sm">
         <span class="break-all text-text-muted">{source} · {version}</span>
+        {#if crashPaused && !cleanupPending}
+          <p class="text-warning" role="status">{copy.pluginCard.crashPaused}</p>
+          {#if pauseFailed}<p class="text-danger" role="alert">{copy.pluginCard.pauseFailed}</p>{/if}
+        {/if}
+        {#if onIntegrity && !cleanupPending}
+          <Button label={copy.pluginCard.checkIntegrity} tone="secondary" loading={checking} disabled={loading} onclick={() => verify(token)} />
+          {#if report && report.token === token}
+            {@const labels = copy.pluginCard.integrity}
+            <p role="status" class={['verified','authorized','unchanged'].includes(report.code) ? 'text-accent' : 'text-warning'}>
+              {labels[report.code as keyof typeof labels] ?? labels.failed}
+            </p>
+          {/if}
+        {/if}
         {#if cleanupPending}
           <p class="text-warning">{copy.pluginCard.cleanupPending}</p>
           <Button label={copy.pluginCard.retryCleanup} disabled={loading} onclick={() => onRemove?.(token)} />
@@ -102,7 +133,7 @@
         {:else if nativeUnavailable}
           <p class="text-warning">{pluginSource === 'local' ? copy.pluginCard.damaged : copy.pluginCard.unavailable}</p>
         {:else if !safeMode}
-          {#if enabled}<p class="text-warning">{copy.pluginCard.waiting}</p>{/if}
+          {#if enabled && !crashPaused}<p class="text-warning">{copy.pluginCard.waiting}</p>{/if}
           <Dialog triggerLabel={copy.pluginCard.review} title={name} description={supportsRestricted ? copy.pluginCard.sandbox : copy.pluginCard.risk}>
             <p class="break-all text-sm">{source} · {id} · {version}</p>
             {#if supportsRestricted}

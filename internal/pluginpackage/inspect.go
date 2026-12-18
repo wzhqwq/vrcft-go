@@ -14,6 +14,8 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+
+	"github.com/wzhqwq/vrcft-go/internal/plugins"
 )
 
 const (
@@ -64,7 +66,10 @@ func validate(files map[string]source) (Preview, error) {
 	hashes := make(map[string]string)
 	for name, target := range map[string]any{metadataName: &result.Metadata, manifestName: &result.Manifest} {
 		file := files[name]
-		if file.open == nil || file.size > maxJSONBytes {
+		if file.open == nil {
+			return Preview{}, plugins.ErrMissingFile
+		}
+		if file.size > maxJSONBytes {
 			return Preview{}, fmt.Errorf("missing or oversized %s", name)
 		}
 		var data bytes.Buffer
@@ -90,11 +95,19 @@ func validate(files map[string]source) (Preview, error) {
 		return Preview{}, errors.New("invalid publisher label")
 	}
 	entry := result.Manifest.Entrypoint
-	if files[entry].open == nil || !strings.HasSuffix(strings.ToLower(entry), ".exe") {
+	if files[entry].open == nil {
+		return Preview{}, plugins.ErrMissingFile
+	}
+	if !strings.HasSuffix(strings.ToLower(entry), ".exe") {
 		return Preview{}, errors.New("missing Windows executable")
 	}
+	for name := range meta.Files {
+		if name == metadataName || files[name].open == nil {
+			return Preview{}, plugins.ErrMissingFile
+		}
+	}
 	if len(meta.Files) != len(files)-1 {
-		return Preview{}, errors.New("package file count mismatch")
+		return Preview{}, plugins.ErrUnexpectedFile
 	}
 	for name, file := range files {
 		if name == metadataName {
@@ -116,7 +129,7 @@ func validate(files map[string]source) (Preview, error) {
 			hashes[name] = hex.EncodeToString(digest.Sum(nil))
 		}
 		if hashes[name] != meta.Files[name] {
-			return Preview{}, fmt.Errorf("checksum mismatch for %q", name)
+			return Preview{}, fmt.Errorf("%w for %q", plugins.ErrChecksum, name)
 		}
 	}
 	encoded, err := json.Marshal(hashes)

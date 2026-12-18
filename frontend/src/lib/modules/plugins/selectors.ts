@@ -29,7 +29,7 @@ export function selectOverviewPlugins(plugins: readonly PluginView[]): readonly 
 }
 
 function overviewRank(plugin: PluginView): number {
-  if (plugin.cleanupPending || plugin.nativeUnavailable) return 0
+  if (plugin.crashPaused || plugin.cleanupPending || plugin.nativeUnavailable) return 0
   const state = plugin.state.toLowerCase()
   if (failedStates.has(state)) return 0
 	if (pluginDeviceUnavailable(plugin) || recoveryStates.has(state) || plugin.consecutiveFailures > 0 || Boolean(plugin.lastError)) return 1
@@ -85,7 +85,7 @@ function comparePlugins(left: PluginView, right: PluginView): number {
 }
 
 function pluginHealthRank(plugin: PluginView): number {
-  if (plugin.cleanupPending || plugin.nativeUnavailable) return 0
+  if (plugin.crashPaused || plugin.cleanupPending || plugin.nativeUnavailable) return 0
   const state = plugin.state.toLowerCase()
   if (failedStates.has(state)) return 0
 	if (pluginDeviceUnavailable(plugin) || recoveryStates.has(state) || plugin.consecutiveFailures > 0 || Boolean(plugin.lastError)) return 1

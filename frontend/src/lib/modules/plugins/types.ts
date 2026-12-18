@@ -12,6 +12,8 @@ export interface PluginQuery {
 }
 
 export interface PluginView {
+  crashPaused?: boolean
+  pauseFailed?: boolean
   cleanupPending?: boolean
   repository?: string
   hasConfigForm?: boolean
@@ -87,6 +89,7 @@ export interface PluginsModuleState {
 
 export interface PluginsModule {
   setRestrictedAccess?(pluginId: string, token: string): Promise<void>
+  checkIntegrity?(id: string, token: string): Promise<string>
   checkDevice?(id: string): Promise<{port: number; process: string; protocol: string}>
   startInputTest?(channels: string[]): Promise<() => void>
   getConfig?(id: string): Promise<PluginConfigWire>

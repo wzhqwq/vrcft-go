@@ -23,6 +23,8 @@ const (
 )
 
 type RuntimeSnapshot struct {
+	CrashPaused          bool
+	PauseFailed          bool
 	CleanupPending       bool
 	PackageDigest        string
 	PackagePublisher     string
