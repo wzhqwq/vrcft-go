@@ -23,7 +23,7 @@
   let {ports = productionPorts()}: Props = $props()
   const appPorts: WailsPorts = (() => ports)()
   const runtime = createRuntimeModule(appPorts.runtime)
-  const plugins = createPluginsModule(appPorts.plugins)
+  const plugins = createPluginsModule(appPorts.plugins, appPorts.processing)
   const settings: SettingsModule = createSettingsModule(appPorts.settings)
   const processing = appPorts.processing ? createProcessingModule(appPorts.processing) : null
   let navigation = $derived<NavigationItem[]>([

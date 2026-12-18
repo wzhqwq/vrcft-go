@@ -1,4 +1,5 @@
 <script lang="ts">
+  import DeviceSetup from './DeviceSetup.svelte'
   import {CircleAlert, Radio} from 'lucide-svelte'
   import type {PageId} from '../lib/components/layout/NavigationItems.svelte'
   import {Button} from '../lib/components/ui/index.js'
@@ -14,7 +15,10 @@
 </script>
 
 <main class="page-grid min-w-0" aria-label={copy.navigation.overview}>
-  <header class="min-w-0"><h1 class="text-xl font-bold">{copy.navigation.overview}</h1></header>
+  <header class="flex min-w-0 items-center justify-between gap-2">
+    <h1 class="text-xl font-bold">{copy.navigation.overview}</h1>
+    <DeviceSetup {plugins} avatar={runtime.state.snapshot?.avatar.name || runtime.state.snapshot?.avatar.id || ''} osc={oscLabel} />
+  </header>
   <div class="grid min-w-0 items-start gap-4 lg:grid-cols-[minmax(0,1.3fr)_minmax(18rem,1fr)]">
     <AvatarDrivePanel state={runtime.state} {onNavigate} />
     <div class="grid min-w-0 content-start gap-4">

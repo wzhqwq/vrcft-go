@@ -1,5 +1,5 @@
 import {presentProblem, type ProblemView} from '../../presentation/problem.js'
-import type {PluginsPort, Stop} from '../../wails/ports.js'
+import type {PluginsPort, ProcessingPort, Stop} from '../../wails/ports.js'
 import type {PluginListWire, PluginWire} from '../../wails/types.js'
 
 import {acceptRevision} from '../shared/revision.js'
@@ -25,7 +25,8 @@ interface MutablePluginsState {
   commandProblems: Array<readonly [string, ProblemView]>
 }
 
-export function createPluginsModule(port: PluginsPort): PluginsModule {
+export function createPluginsModule(port: PluginsPort, processing?: Pick<ProcessingPort, 'startPreview' | 'stopPreview'>): PluginsModule {
+  const tests = new Set<Stop>()
   const data = $state<MutablePluginsState>({
     status: 'loading',
     snapshot: null,
@@ -129,6 +130,7 @@ export function createPluginsModule(port: PluginsPort): PluginsModule {
     dispose() {
       if (disposed) return
       disposed = true
+      for (const stopTest of tests) stopTest()
       const currentStop = stop
       stop = null
       currentStop?.()
@@ -145,6 +147,18 @@ export function createPluginsModule(port: PluginsPort): PluginsModule {
       data.page = selectPlugins(data.snapshot?.plugins ?? [], {
         query: data.queryText, filter: data.filter, page, pageSize: 24,
       }).page
+    },
+    checkDevice: port.checkDevice ? id => port.checkDevice!(id) : undefined,
+    async startInputTest(channels) {
+      if (disposed || !processing?.startPreview || !processing.stopPreview) throw new Error('Input preview unavailable')
+      const result = await processing.startPreview(channels, null)
+      if (result.problem || !result.token) throw new Error('Input preview failed')
+      const stopTest = () => {
+        if (tests.delete(stopTest)) void processing.stopPreview!(result.token).catch(() => {})
+      }
+      tests.add(stopTest)
+      if (disposed) stopTest()
+      return stopTest
     },
     previewPackage: port.previewPackage ? () => port.previewPackage!() : undefined,
     async updatePackage(token, mode) {

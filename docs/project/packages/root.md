@@ -3,7 +3,7 @@ id: root
 kind: go-package
 path: .
 milestone: M7
-depends_on: [internal-application, internal-userconfig]
+depends_on: [internal-application, internal-userconfig, internal-picoconnect, internal-steamlink]
 checks:
   - id: package-builds
     description: Root application builds
@@ -81,7 +81,9 @@ The Wails window opens at 1200×768 so the overview starts in its two-column lay
 `SettingsAPI` also exposes a Processing-only snapshot, validation and save path. The save applies a validated replacement pipeline after durable persistence. Preview start, update and stop methods register bounded channel consumers and emit `vrcft:v1:processing-sample` events with canonical channel IDs, validity flags, and input, draft, and applied values. The existing Settings API remains the Wails binding, so the bind allowlist stays at three APIs.
 
 ## Public/internal interfaces
-The Wails-visible surface is `RuntimeAPI.GetStatus/GetDiagnostics/ReportFrontendError`, `PluginsAPI.List/GetConfig/SetEnabled/SetNativeAccess/SetRestrictedAccess/UpdateConfig/PreviewPackage/InstallPackage/UpdatePackage/UninstallPackage`, and `SettingsAPI.Get/Validate/Save`, with versioned `vrcft:v1:runtime-status`, `vrcft:v1:plugins-changed`, and `vrcft:v1:settings-changed` events. The independently queried diagnostic snapshot exposes bounded redacted operational records and retains the startup failure with its stage, time and correlation ID. Frontend reporting accepts four allowlisted stages and at most ten records per minute. `main`, `App`, lifecycle callbacks, API attach/detach/consumer methods, stores, backend seams, and converters remain unbound implementation details.
+The Wails-visible surface is `RuntimeAPI.GetStatus/GetDiagnostics/ReportFrontendError`, `PluginsAPI.List/CheckDevice/GetConfig/SetEnabled/SetNativeAccess/SetRestrictedAccess/UpdateConfig/PreviewPackage/InstallPackage/UpdatePackage/UninstallPackage`, and `SettingsAPI.Get/Validate/Save`, with versioned `vrcft:v1:runtime-status`, `vrcft:v1:plugins-changed`, and `vrcft:v1:settings-changed` events. The independently queried diagnostic snapshot exposes bounded redacted operational records and retains the startup failure with its stage, time and correlation ID. Frontend reporting accepts four allowlisted stages and at most ten records per minute. `main`, `App`, lifecycle callbacks, API attach/detach/consumer methods, stores, backend seams, and converters remain unbound implementation details.
+
+CheckDevice accepts only the bundled Steam Link and PICO Connect identities. It returns a validated listen port and coarse PICO prerequisite states without starting code or returning vendor configuration.
 
 PreviewPackage uses the native picker and keeps the selected path in the host. A new selection invalidates the previous one. InstallPackage requires the current single-use review identifier and revalidates the content digest. UninstallPackage checks the instance displayed on the card.
 

@@ -28,6 +28,8 @@ checks:
 ---
 # Package: internal/picoconnect
 
+ConfiguredPort reuses driver validation. CheckSetup reports process and protocol readiness independently. The read-only probe limits settings input to 4 MiB and returns coarse states to the desktop.
+
 ## Purpose
 
 Adapt PICO Connect face tracking to subscribed Eye and Expression frames.

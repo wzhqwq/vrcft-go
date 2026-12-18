@@ -36,6 +36,8 @@ checks:
 ---
 # Package: internal/steamlink
 
+ConfiguredPort lets device setup validate the current local UDP port using the driver parser without starting a listener. Steam Link sharing and destination settings require manual verification.
+
 ## Purpose
 Adapt managed Steam Link loopback OSC telemetry into subscribed tracking frames while preserving host lifecycle and diagnostic contracts.
 

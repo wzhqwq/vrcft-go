@@ -14,6 +14,15 @@ type config struct {
 	ListenPort int
 }
 
+// ConfiguredPort returns zero for invalid configuration without opening a socket.
+func ConfiguredPort(data json.RawMessage) int {
+	c, err := parseConfig(data)
+	if err != nil {
+		return 0
+	}
+	return c.ListenPort
+}
+
 func parseConfig(data json.RawMessage) (config, error) {
 	result := config{ListenPort: defaultListenPort}
 	if len(data) == 0 {

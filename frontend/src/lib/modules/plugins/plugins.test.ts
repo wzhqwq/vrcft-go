@@ -179,6 +179,19 @@ describe('plugin selection', () => {
 })
 
 describe('Plugins module', () => {
+  it('releases a late device test subscription exactly once after disposal', async () => {
+    const pending: Deferred<{token: number}>[] = []
+    const stopPreview = vi.fn(async (token: number) => ({token}))
+    const module = createPluginsModule(new PluginsMock(), {startPreview: () => deferredInto(pending), stopPreview})
+    const starting = module.startInputTest!(['eye.left_gaze_x'])
+    module.dispose()
+    pending[0]!.resolve({token: 42})
+    const release = await starting
+    release()
+    expect(stopPreview).toHaveBeenCalledOnce()
+    expect(stopPreview).toHaveBeenCalledWith(42)
+  })
+
 	 it('updates problem counts when device status changes without a consumer', async () => {
 	   const mock = new PluginsMock()
 	   const module = await startWith(mock, listWire(1, [plugin('steamlink', {active: false, deviceStatus: {state: 'disconnected'}})]))

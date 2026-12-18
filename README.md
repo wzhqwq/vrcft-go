@@ -31,7 +31,7 @@ Try [Loopback Eye](examples/loopback/README.md) to build a restricted plugin and
 
 
 1. Build the desktop app with `./build/build-desktop.ps1` in PowerShell. The output is `build/bin/vrcft-go2.exe`, with the included plugins under `build/bin/plugins/`. You can also use `./build/build-desktop.ps1 -NSIS` to create an installer when NSIS is available. See [build instructions](build/README.md) for the artifact layout.
-2. Run the app. In **Settings**, check the Avatar OSC directory and, if needed, choose a fallback avatar configuration. Tracking settings take effect after restarting; the language choice applies immediately.
+2. Open **Overview → Device setup**. Select Steam Link or PICO Connect, check the port and follow the device instructions. Review access before enabling the plugin. Choose **Test input** to check for new frames without VRChat. Closing the dialog ends the test and leaves the plugin enabled. Check the Avatar OSC directory and optional fallback in **Settings**.
 3. If using Steam Link, enable its eye and face tracking sharing and OSC output in Steam Link / SteamVR. Match its output port to the plugin's `listenPort` (default `9015`), then enable **Steam Link** on the **Plugins** page. See the [Steam Link setup guide](plugins/steamlink/README.md) for details.
    If using PICO Connect, see the [PICO Connect setup guide](plugins/pico-connect/README.md). The plugin requires transfer setting 2 and waits with a warning until PICO Connect is running with that setting.
 4. Open VRChat and check **Overview** for the active avatar, plugin activity, and OSC target. If tracking does not reach the avatar, open **Diagnostics** to inspect the startup state and recent logs.

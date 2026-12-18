@@ -27,6 +27,7 @@ export interface RuntimePort {
 
 export interface PluginsPort {
   setRestrictedAccess?(pluginId: string, token: string): Promise<PluginMutationWire>
+  checkDevice?(id: string): Promise<{port: number; process: string; protocol: string}>
   previewPackage?(): Promise<PackagePreviewWire>
   updatePackage?(token: string, mode: 'restricted' | 'native'): Promise<string>
   installPackage?(token: string, reuse: boolean): Promise<boolean>

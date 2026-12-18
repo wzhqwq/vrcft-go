@@ -7,6 +7,23 @@ import (
 	"testing"
 )
 
+func TestSetupProtocolHints(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "settings.json")
+	for _, tc := range []struct{ contents, want string }{
+		{`{"lab":{"faceTrackingTransferProtocol":2}}`, "ready"},
+		{`{"lab":{"faceTrackingTransferProtocol":1}}`, "change"},
+		{`{}`, "change"},
+		{`{`, "unknown"},
+	} {
+		if err := os.WriteFile(path, []byte(tc.contents), 0600); err != nil {
+			t.Fatal(err)
+		}
+		if got, _ := transferSetting(path); got != tc.want {
+			t.Errorf("got %q, want %q", got, tc.want)
+		}
+	}
+}
+
 func TestCheckTransferSetting(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "settings.json")
 	for _, tc := range []struct {

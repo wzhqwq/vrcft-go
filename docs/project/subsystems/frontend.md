@@ -27,6 +27,8 @@ checks:
 ---
 # Subsystem: frontend
 
+Overview offers Device setup for the bundled Steam Link and PICO Connect drivers. Prompt once when no plugin shows prior configuration, authorization or enablement. Selection only requests read-only hints. Granting native access requires a separate action. The input test owns a temporary Processing subscription, including cleanup when startup resolves after dismissal. Count only fresh frames from the selected plugin and show Avatar and OSC separately.
+
 The Overview and Plugins pages show plugin process lifecycle and device availability separately. An enabled running plugin whose device reports `error` or `disconnected` counts as a problem, is sorted ahead of healthy plugins, and shows its bounded device message or a generic no-data hint. Disabled plugins do not show stale device warnings.
 
 If the plugin manifest contains paired English and Chinese troubleshooting steps, both device warnings offer a help button. The shared dialog renders plugin text as plain text in the current UI language, updates when the language changes, and returns keyboard focus to its trigger on close. Plugins without a guide show no help button.

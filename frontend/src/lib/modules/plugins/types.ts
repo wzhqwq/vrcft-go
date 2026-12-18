@@ -83,6 +83,8 @@ export interface PluginsModuleState {
 
 export interface PluginsModule {
   setRestrictedAccess?(pluginId: string, token: string): Promise<void>
+  checkDevice?(id: string): Promise<{port: number; process: string; protocol: string}>
+  startInputTest?(channels: string[]): Promise<() => void>
   previewPackage?(): Promise<PackagePreviewWire>
   updatePackage?(token: string, mode: 'restricted' | 'native'): Promise<string>
   installPackage?(token: string, reuse: boolean): Promise<boolean>

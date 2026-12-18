@@ -3,9 +3,25 @@ package picoconnect
 import (
 	"encoding/json"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 )
+
+// CheckSetup checks both prerequisites independently, without starting the driver.
+func CheckSetup() (process, protocol string) {
+	process, protocol = "unknown", "unknown"
+	if running, err := picoConnectRunning(); err == nil {
+		process = "stopped"
+		if running {
+			process = "running"
+		}
+	}
+	if dir, err := os.UserConfigDir(); err == nil {
+		protocol, _ = transferSetting(filepath.Join(dir, "PICO Connect", "settings.json"))
+	}
+	return
+}
 
 func checkPrerequisites() string {
 	running, err := picoConnectRunning()
@@ -26,9 +42,20 @@ func checkPrerequisites() string {
 }
 
 func checkTransferSetting(path string) string {
-	data, err := os.ReadFile(path)
+	_, warning := transferSetting(path)
+	return warning
+}
+
+func transferSetting(path string) (string, string) {
+	file, err := os.Open(path)
 	if err != nil {
-		return "Cannot read PICO Connect settings.json"
+		return "unknown", "Cannot read PICO Connect settings.json"
+	}
+	defer file.Close()
+	const maxSettingsBytes = 4 << 20
+	data, err := io.ReadAll(io.LimitReader(file, maxSettingsBytes+1))
+	if err != nil || len(data) > maxSettingsBytes {
+		return "unknown", "Cannot read PICO Connect settings.json"
 	}
 	var settings struct {
 		Lab struct {
@@ -36,13 +63,13 @@ func checkTransferSetting(path string) string {
 		} `json:"lab"`
 	}
 	if err := json.Unmarshal(data, &settings); err != nil {
-		return "Cannot parse PICO Connect settings.json: " + err.Error()
+		return "unknown", "Cannot parse PICO Connect settings.json: " + err.Error()
 	}
 	if settings.Lab.Protocol == nil {
-		return "Set lab.faceTrackingTransferProtocol to 2 in PICO Connect settings.json"
+		return "change", "Set lab.faceTrackingTransferProtocol to 2 in PICO Connect settings.json"
 	}
 	if *settings.Lab.Protocol != 2 {
-		return fmt.Sprintf("PICO Connect lab.faceTrackingTransferProtocol is %d; set it to 2 and restart PICO Connect", *settings.Lab.Protocol)
+		return "change", fmt.Sprintf("PICO Connect lab.faceTrackingTransferProtocol is %d; set it to 2 and restart PICO Connect", *settings.Lab.Protocol)
 	}
-	return ""
+	return "ready", ""
 }
