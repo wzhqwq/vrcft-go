@@ -92,7 +92,8 @@ func TestLiveUpdateRollback(t *testing.T) {
 		t.Cleanup(func() { owner.Close(context.Background()) })
 	}
 	start()
-	if err = m.InstallPackage(ctx, "sample", first, d1, false); err != nil {
+	const origin = "https://example.org/index.json"
+	if err = m.InstallPackage(plugins.WithRepository(ctx, origin), "sample", first, d1, false); err != nil {
 		t.Fatal(err)
 	}
 	if err = m.UpdateConfig(ctx, "sample", pluginapi.Config{Revision: 1, Data: json.RawMessage(`{"gain":2}`)}); err != nil {
@@ -126,7 +127,7 @@ func TestLiveUpdateRollback(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Simulate startup while an interrupted trial has files but no active receipt.
-	pending, err := store.prepareUpdate(original, second, d2)
+	pending, err := store.prepareUpdate(original, second, d2, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -143,10 +144,11 @@ func TestLiveUpdateRollback(t *testing.T) {
 		t.Fatal("bad handshake committed")
 	}
 	restored := check("1.0.0")
-	if restored.SessionID == old.SessionID {
+	if restored.Repository != origin || restored.SessionID == old.SessionID {
 		t.Fatal("old plugin was not restarted")
 	}
-	if err = m.UpdatePackage(ctx, "sample", restored.NativeToken, second, d2, pluginaccess.Native); err != nil {
+	const replacement = "https://example.org/next/index.json"
+	if err = m.UpdatePackage(plugins.WithRepository(ctx, replacement), "sample", restored.NativeToken, second, d2, pluginaccess.Native); err != nil {
 		t.Fatal(err)
 	}
 	check("2.0.0")
@@ -157,7 +159,9 @@ func TestLiveUpdateRollback(t *testing.T) {
 		t.Fatal(err)
 	}
 	start()
-	check("2.0.0")
+	if check("2.0.0").Repository != replacement {
+		t.Fatal("lost repository after restart")
+	}
 	if err = m.Disable(ctx, "sample"); err != nil {
 		t.Fatal(err)
 	}
@@ -169,7 +173,7 @@ func TestLiveUpdateRollback(t *testing.T) {
 	}
 	start()
 	s := m.List()[0]
-	if s.Version != "1.0.0" || s.Enabled || !s.NativeAuthorized || s.SessionID != 0 {
+	if s.Repository != "" || s.Version != "1.0.0" || s.Enabled || !s.NativeAuthorized || s.SessionID != 0 {
 		t.Fatalf("replacement lost disabled state: %+v", s)
 	}
 	if err = m.UninstallPackage(ctx, "sample", s.NativeToken); err != nil {

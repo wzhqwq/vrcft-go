@@ -21,6 +21,8 @@ Some bundled plugin work draws on community projects. In particular, the Steam L
 
 ## Get started on Windows
 
+In **Plugins → Plugin repository**, enter a trusted public HTTPS index URL to browse packages. Choose **Download and inspect**, check the source and permissions, then confirm installation or replacement. See [how to use or publish a repository](docs/plugin-repositories.md).
+
 Before a plugin can run, open **Plugins → Review permissions**. Check the source, ID and version. For compatible plugins, review the requested loopback port and choose restricted access. Windows AppContainer runs a read-only copy with temporary session data. If isolation fails, the host stops the launch. Choose **Allow native access and enable** only if you trust it with your files, network and devices. Existing enabled preferences are preserved while waiting. Disabling preserves permission. **Revoke access and disable** removes it. Changed files require another review.
 
 In **Plugins**, choose **Install from ZIP** and review the ID, version, publisher and digest. The publisher is self-reported and the digest only identifies content. Local restricted and native packages install disabled. **Uninstall plugin** stops the plugin, revokes access and keeps its settings. On reinstall, select reuse to keep those settings. Leaving it unchecked replaces them with defaults.

@@ -80,6 +80,8 @@ blockers:
 ---
 # Package: internal/plugins
 
+The manager passes host-selected repository provenance to installation and trial preparation. Origin has no role in mode choice or authorization. See [plugin repositories](../../plugin-repositories.md).
+
 The optional manifest configForm declares bounded integer, boolean and choice settings. The manager checks writes, retained settings reuse and replacement compatibility. Snapshot copies own their bounds and option slices. See the [form contract](../../plugin-forms.md).
 
 ## Purpose

@@ -100,6 +100,7 @@ type PluginListResponse struct {
 }
 
 type PluginDTO struct {
+	Repository           string                    `json:"repository,omitempty"`
 	HasConfigForm        bool                      `json:"hasConfigForm,omitempty"`
 	SupportsRestricted   bool                      `json:"supportsRestricted,omitempty"`
 	RestrictedAuthorized bool                      `json:"restrictedAuthorized,omitempty"`
@@ -237,6 +238,7 @@ func pluginDTO(snapshot plugins.RuntimeSnapshot) PluginDTO {
 		NativeToken:         snapshot.NativeToken,
 		NativeAuthorized:    snapshot.NativeAuthorized,
 		NativeUnavailable:   snapshot.NativeUnavailable,
+		Repository:          snapshot.Repository,
 		PluginSource:        snapshot.PluginSource,
 		ID:                  snapshot.ID,
 		Name:                snapshot.Name,

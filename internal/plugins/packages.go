@@ -8,13 +8,26 @@ import (
 	"github.com/wzhqwq/vrcft-go/internal/pluginaccess"
 )
 
+type repositoryKey struct{}
+
+// WithRepository carries the host-selected index URL as provenance only.
+// It has no effect on installation identity or authorization.
+func WithRepository(ctx context.Context, index string) context.Context {
+	return context.WithValue(ctx, repositoryKey{}, index)
+}
+func repositoryFrom(ctx context.Context) string {
+	index, _ := ctx.Value(repositoryKey{}).(string)
+	return index
+}
+
 // ManagedPackage binds installation-specific operations to host-owned receipts.
 // Directory plugins have no removal callback.
 type ManagedPackage struct {
 	Digest     string
 	Gate       *pluginaccess.Gate
 	Publisher  string
-	Prepare    func(path, digest string) (*PendingUpdate, error)
+	Repository string
+	Prepare    func(path, digest, repository string) (*PendingUpdate, error)
 	Restricted bool
 	UDPPort    uint16
 	Stage      func(string) error
@@ -33,7 +46,7 @@ type PackageManager interface {
 
 func (m *pluginManager) InstallPackage(ctx context.Context, id, path, digest string, reuse bool) (err error) {
 	catalog, ok := m.catalog.(interface {
-		Install(string, string, string) (InstalledPlugin, error)
+		Install(string, string, string, string) (InstalledPlugin, error)
 	})
 	if !ok || m.options.NativeGate == nil {
 		return ErrInvalidState
@@ -44,7 +57,7 @@ func (m *pluginManager) InstallPackage(ctx context.Context, id, path, digest str
 	if err = ctx.Err(); err != nil {
 		return err
 	}
-	p, err := catalog.Install(id, path, digest)
+	p, err := catalog.Install(id, path, digest, repositoryFrom(ctx))
 	if err != nil {
 		return err
 	}

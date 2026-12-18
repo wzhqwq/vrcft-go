@@ -44,7 +44,7 @@ func (m *pluginManager) UpdatePackage(ctx context.Context, id, token, path, dige
 	if token == "" || old.overlay(RuntimeSnapshot{}).NativeToken != token {
 		return ErrInvalidState
 	}
-	pending, err := old.plugin.Managed.Prepare(path, digest)
+	pending, err := old.plugin.Managed.Prepare(path, digest, repositoryFrom(ctx))
 	if err != nil {
 		return err
 	}

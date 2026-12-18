@@ -3,6 +3,7 @@ import type {
   PluginListWire,
   PluginConfigWire,
   PackagePreviewWire,
+  RepositoryListing,
   PluginMutationWire,
   ProcessingSaveWire,
   ProcessingPreviewWire,
@@ -31,6 +32,9 @@ export interface PluginsPort {
   checkDevice?(id: string): Promise<{port: number; process: string; protocol: string}>
   getConfig?(id: string): Promise<PluginConfigWire>
   updateConfig?(id: string, revision: number, data: string): Promise<PluginMutationWire>
+  listRepository?(index: string): Promise<RepositoryListing>
+  previewRelease?(token: string): Promise<PackagePreviewWire>
+  discardPackage?(token: string): Promise<void>
   previewPackage?(): Promise<PackagePreviewWire>
   updatePackage?(token: string, mode: 'restricted' | 'native'): Promise<string>
   installPackage?(token: string, reuse: boolean): Promise<boolean>

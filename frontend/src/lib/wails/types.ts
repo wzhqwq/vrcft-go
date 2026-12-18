@@ -76,8 +76,15 @@ export interface PluginListWire {
   problem?: ProblemWire | null
 }
 
+export interface RepositoryListing {
+  items: {id: string; name: string; version: string; token: string}[]
+  issue?: string
+}
+
 export interface PackagePreviewWire {
+  repository?: string
   current?: {
+    repository?: string
     version: string
     publisher: string
     supportsRestricted: boolean
@@ -99,6 +106,7 @@ export interface PackagePreviewWire {
 }
 
 export interface PluginWire {
+  repository?: string
   hasConfigForm?: boolean
   supportsRestricted?: boolean
   restrictedAuthorized?: boolean

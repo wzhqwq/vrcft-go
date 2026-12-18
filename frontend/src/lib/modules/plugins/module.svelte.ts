@@ -166,6 +166,9 @@ export function createPluginsModule(port: PluginsPort, processing?: Pick<Process
       await refresh()
       return response
     } : undefined,
+    listRepository: port.listRepository ? index => port.listRepository!(index) : undefined,
+    previewRelease: port.previewRelease ? token => port.previewRelease!(token) : undefined,
+    discardPackage: port.discardPackage ? token => port.discardPackage!(token) : undefined,
     previewPackage: port.previewPackage ? () => port.previewPackage!() : undefined,
     async updatePackage(token, mode) {
       if (!port.updatePackage || disposed) return 'unchanged'

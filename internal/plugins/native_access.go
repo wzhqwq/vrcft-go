@@ -145,6 +145,7 @@ func (r *nativePermission) overlay(s RuntimeSnapshot) RuntimeSnapshot {
 	s.NativeToken = r.token
 	if managed := r.plugin.Managed; managed != nil {
 		s.PackagePublisher = managed.Publisher
+		s.Repository = managed.Repository
 		s.PackageDigest = managed.Digest
 		s.SupportsRestricted = managed.Restricted
 		s.LoopbackUDP = managed.UDPPort

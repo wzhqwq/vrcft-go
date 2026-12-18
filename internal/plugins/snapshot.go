@@ -25,6 +25,7 @@ const (
 type RuntimeSnapshot struct {
 	PackageDigest        string
 	PackagePublisher     string
+	Repository           string
 	SupportsRestricted   bool
 	RestrictedAuthorized bool
 	LoopbackUDP          uint16

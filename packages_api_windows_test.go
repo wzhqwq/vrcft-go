@@ -1,8 +1,13 @@
 package main
 
 import (
+	"bytes"
 	"context"
+	"crypto/sha256"
 	"encoding/json"
+	"fmt"
+	"io"
+	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
@@ -13,6 +18,10 @@ import (
 	"github.com/wzhqwq/vrcft-go/internal/pluginpackage"
 	"github.com/wzhqwq/vrcft-go/internal/plugins"
 )
+
+type repoTransport func(*http.Request) (*http.Response, error)
+
+func (r repoTransport) RoundTrip(req *http.Request) (*http.Response, error) { return r(req) }
 
 type packageBackend struct {
 	fakePluginsBackend
@@ -80,5 +89,52 @@ func TestPackageSelectionIsPrivateAndSingleUse(t *testing.T) {
 	api.packages.choose = func(context.Context) (string, error) { return "", nil }
 	if api.PreviewPackage().Token != "" || api.InstallPackage(preview.Token, false) {
 		t.Fatal("cancel retained a previous selection")
+	}
+	archive, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	index := fmt.Sprintf(`{"schemaVersion":1,"packages":[{"id":"sample","name":"Example","version":"1.0.0","file":"sample.zip","sha256":"%x"}]}`, sha256.Sum256(archive))
+	downloads := 0
+	api.packages.repository.Transport = repoTransport(func(req *http.Request) (*http.Response, error) {
+		content := []byte(index)
+		if req.URL.Path == "/sample.zip" {
+			downloads++
+			content = archive
+		}
+		return &http.Response{StatusCode: 200, Body: io.NopCloser(bytes.NewReader(content))}, nil
+	})
+	const url = "https://example.org/index.json"
+	listing := api.ListRepository(url)
+	if len(listing.Items) != 1 || downloads != 0 {
+		t.Fatal(listing, downloads)
+	}
+	stale := listing.Items[0].Token
+	listing = api.ListRepository(url)
+	if api.PreviewRelease(stale).Token != "" || downloads != 0 {
+		t.Fatal("stale release downloaded")
+	}
+	token := listing.Items[0].Token
+	review := api.PreviewRelease(token)
+	if review.Repository != url || review.Token == "" || api.PreviewRelease(token).Token != "" || backend.calls != 2 {
+		t.Fatal(review)
+	}
+	temp := api.packages.pending.path
+	api.DiscardPackage(review.Token)
+	if _, err = os.Stat(temp); !os.IsNotExist(err) || api.InstallPackage(review.Token, false) {
+		t.Fatal("discard failed", err)
+	}
+	review = api.PreviewRelease(api.ListRepository(url).Items[0].Token)
+	if !api.InstallPackage(review.Token, false) || backend.calls != 3 {
+		t.Fatal("expected explicit install")
+	}
+	if _, err = os.Stat(backend.path); !os.IsNotExist(err) {
+		t.Fatal("left temporary download", err)
+	}
+	review = api.PreviewRelease(api.ListRepository(url).Items[0].Token)
+	temp = api.packages.pending.path
+	api.detach()
+	if _, err = os.Stat(temp); review.Token == "" || !os.IsNotExist(err) {
+		t.Fatal("detach failed", err)
 	}
 }

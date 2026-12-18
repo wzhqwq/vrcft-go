@@ -35,7 +35,8 @@ type Store struct {
 }
 
 type Receipt struct {
-	Versioned    bool `json:",omitempty"`
+	Repository   string `json:",omitempty"`
+	Versioned    bool   `json:",omitempty"`
 	ID           string
 	Installation string
 	Digest       string
@@ -59,6 +60,9 @@ func (s *Store) path(id string) string {
 // Install requires the digest returned by Inspect before user confirmation.
 // A second import cannot replace an installed plugin, even if the IDs match.
 func (s *Store) Install(archive, expectedDigest string) (Receipt, error) {
+	return s.install(archive, expectedDigest, "")
+}
+func (s *Store) install(archive, expectedDigest, repository string) (Receipt, error) {
 	if len(expectedDigest) != 64 {
 		return Receipt{}, ErrChanged
 	}
@@ -78,7 +82,7 @@ func (s *Store) Install(archive, expectedDigest string) (Receipt, error) {
 	if len(id) > 256 || s.reserved[id] {
 		return Receipt{}, ErrConflict
 	}
-	receipt := Receipt{ID: id, Installation: rand.Text(), Digest: checked.Digest}
+	receipt := Receipt{ID: id, Installation: rand.Text(), Digest: checked.Digest, Repository: repository}
 	if receipt.Digest != expectedDigest {
 		return Receipt{}, ErrChanged
 	}

@@ -14,6 +14,8 @@ checks:
 ---
 # Package: cmd/pluginpack
 
+Use the -index flag with a new JSON destination and one or more existing ZIPs to generate a static catalog. See [plugin repositories](../../plugin-repositories.md).
+
 Create or inspect a ZIP without executing its contents. Both operations print a JSON preview. Use a clean source directory containing manifest.json, the Windows executable and required libraries. The destination must be new. With the repository Go cache configured and Steam Link built, run
 
 ```powershell

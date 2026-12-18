@@ -46,6 +46,27 @@ function fixture(initial = state()) {
 }
 
 describe('PluginsPage', () => {
+  it('downloads only on request and discards an unconfirmed repository review', async () => {
+    const {module,commands} = fixture(state({visiblePlugins:[]}))
+    const repository = 'https://example.org/index.json'
+    module.listRepository = vi.fn(async () => ({items:[{id:'eye',name:'Eye',version:'1',token:'release'}]}))
+    module.previewRelease = vi.fn(async () => ({repository,token:'review',id:'eye',name:'Eye',version:'1'}))
+    module.discardPackage = vi.fn(async () => {})
+    render(PluginsPage, {props:{plugins:module}})
+    await fireEvent.click(screen.getByRole('button',{name:'插件仓库'}))
+    expect(module.listRepository).not.toHaveBeenCalled()
+    await fireEvent.input(screen.getByLabelText('仓库索引地址'),{target:{value:repository}})
+    await fireEvent.click(screen.getByRole('button',{name:'读取目录'}))
+    expect(module.listRepository).toHaveBeenCalledWith(repository)
+    expect(module.previewRelease).not.toHaveBeenCalled()
+    await fireEvent.click(await screen.findByRole('button',{name:'下载并检查'}))
+    expect(module.previewRelease).toHaveBeenCalledWith('release')
+    await screen.findByText(repository)
+    expect(commands.installPackage).not.toHaveBeenCalled()
+    await fireEvent.keyDown(screen.getByRole('dialog'),{key:'Escape'})
+    await tick()
+    expect(module.discardPackage).toHaveBeenCalledWith('review')
+  })
   it('edits typed settings with bounds and the loaded revision, retaining drafts on conflict', async () => {
     const item = plugin('steamlink', {hasConfigForm:true})
     const {module} = fixture(state({visiblePlugins:[item]}))

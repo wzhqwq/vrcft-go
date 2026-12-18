@@ -1,6 +1,8 @@
 <script lang="ts">
   import PluginConfigDialog from './PluginConfigDialog.svelte'
-  import {copy} from '../copy/index.svelte.js'
+  import {onDestroy} from 'svelte'
+  import RepositoryDialog from './RepositoryDialog.svelte'
+  import {copy, getLocale} from '../copy/index.svelte.js'
   import {copyText} from '../lib/presentation/clipboard.js'
   import {Button, Dialog, TextField} from '../lib/components/ui/index.js'
   import type {PackagePreviewWire} from '../lib/wails/types.js'
@@ -26,21 +28,38 @@
   let notice = $state('')
   let failed = $state(false)
 
-  async function selectZip() {
-    if (busy || !plugins.previewPackage) return
+  const t = (en:string, zh:string) => getLocale() === 'zh-CN' ? zh : en
+  let disposed = false
+  let pending = $state('')
+
+  function discard(token: string) {
+    if (token) void plugins.discardPackage?.(token).catch(() => {})
+  }
+  $effect(() => {
+    if (!open && pending) { discard(pending); pending = '' }
+  })
+  onDestroy(() => { disposed = true; discard(pending) })
+
+  async function selectZip(release?: string) {
+    if (busy) return
     busy = true
-    notice = ''
+    notice = release ? t('Downloading and checking package…','正在下载并校验插件包…') : ''
     failed = false
     reuse = false
     try {
-      preview = await plugins.previewPackage()
+      const result = release ? await plugins.previewRelease!(release) : await plugins.previewPackage!()
+      if (disposed) { discard(result.token ?? ''); return }
+      preview = result
+      notice = ''
       if (preview.issue) {
         const labels = copy.pluginCard
         failed = preview.issue !== 'identical'
         notice = preview.issue === 'identical' ? labels.identical : preview.issue === 'conflict' ? labels.duplicate :
+          preview.issue === 'download' ? t('Download or verification failed. Reload the catalog and check the source.', '下载或校验失败，请核对来源并重新读取目录。') :
           preview.issue === 'invalid' ? labels.invalidZip : labels.failed
       }
       open = Boolean(preview.token)
+      pending = preview.token ?? ''
     } catch {
       failed = true
       notice = copy.pluginCard.failed
@@ -52,6 +71,7 @@
   async function changePackage(remove?: {id: string; token: string}) {
     if (busy) return
     busy = true
+    pending = ''
     open = false
     notice = ''
     try {
@@ -70,6 +90,7 @@
   async function replacePackage(mode: 'restricted' | 'native') {
     if (busy || !preview.current || !preview.token || !plugins.updatePackage) return
     busy = true
+    pending = ''
     open = false
     failed = false
     notice = copy.pluginCard.updating
@@ -94,8 +115,11 @@
 <main class="page-grid min-w-0" aria-label={copy.navigation.plugins}>
   <PageHeader title={copy.navigation.plugins} description={copy.text.pluginsDescription}>
     {#snippet actions()}
+      {#if plugins.listRepository && plugins.previewRelease}
+        <RepositoryDialog {plugins} download={selectZip} disabled={busy || !plugins.state.snapshot} />
+      {/if}
       {#if plugins.previewPackage}
-        <Button label={copy.pluginCard.importZip} loading={busy} disabled={!plugins.state.snapshot} onclick={selectZip} />
+        <Button label={copy.pluginCard.importZip} disabled={busy || !plugins.state.snapshot} onclick={() => selectZip()} />
       {/if}
     {/snippet}
   </PageHeader>
@@ -103,10 +127,20 @@
   <Dialog bind:open showTrigger={false} triggerLabel={copy.pluginCard.importZip}
     title={preview.current ? copy.pluginCard.reviewUpdate : copy.pluginCard.installTitle}
     description={preview.current ? copy.pluginCard.trial : preview.supportsRestricted ? copy.pluginCard.sandbox : copy.pluginCard.nativeOnly}>
+    {#if preview.repository}
+      <div class="grid min-w-0 gap-1 text-sm">
+        <strong>{t('Repository index','仓库来源')}</strong>
+        <span class="break-all">{preview.repository}</span>
+        <p class="text-text-muted">{t('The checksum matches the index. It does not verify the publisher.', '校验和与索引相符，发布者身份仍需自行核实。')}</p>
+      </div>
+    {/if}
     {#if preview.current}
       {@const previous = preview.current}
       {@const labels = copy.pluginCard}
       <strong class="break-all">{preview.name} · {preview.id}</strong>
+      {#if previous.repository !== preview.repository}
+        <p class="break-all text-warning">{t('Source changed','来源已变化')} · {previous.repository || labels.local} → {preview.repository || labels.local}</p>
+      {/if}
       {#if previous.publisher !== preview.publisher}
         <p class="text-warning">{labels.publisherChanged}</p>
       {/if}

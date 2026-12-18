@@ -281,6 +281,14 @@ func (api *PluginsAPI) stopSession(publishUnavailable bool) {
 	}
 	api.commandsWG.Wait()
 	api.consumersWG.Wait()
+	// A native picker can still be waiting for the user, but it clears
+	// earlier downloads before opening. Never block shutdown on a dialog.
+	if api.packages.mu.TryLock() {
+		api.packages.pending.cleanup()
+		api.packages.pending = packageSelection{}
+		api.packages.releases = nil
+		api.packages.mu.Unlock()
+	}
 	if publishUnavailable && wasAttached {
 		envelope := api.store.snapshot()
 		problem := sanitizeProblem(application.ErrInvalidLifecycle, envelope.Revision)

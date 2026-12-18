@@ -32,11 +32,11 @@ func (s *Store) gateFor(r Receipt) *pluginaccess.Gate {
 	return g.(*pluginaccess.Gate)
 }
 
-func (s *Store) prepareUpdate(old Receipt, path, digest string) (*plugins.PendingUpdate, error) {
+func (s *Store) prepareUpdate(old Receipt, path, digest, repository string) (*plugins.PendingUpdate, error) {
 	if current, err := s.Current(old.ID); err != nil || current != old || old.Digest == digest {
 		return nil, ErrChanged
 	}
-	next := Receipt{Versioned: true, ID: old.ID, Installation: rand.Text(), Digest: digest}
+	next := Receipt{Versioned: true, ID: old.ID, Installation: rand.Text(), Digest: digest, Repository: repository}
 	dir := s.versionDir(next)
 	if err := os.Mkdir(dir, 0700); err != nil {
 		return nil, err

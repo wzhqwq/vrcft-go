@@ -27,6 +27,8 @@ checks:
 ---
 # Subsystem: frontend
 
+Plugin repository browsing starts only on explicit request. Search uses the loaded index. Download opens the shared install or replacement review. Dismissal releases a pending download. See [plugin repositories](../../plugin-repositories.md).
+
 Plugin cards with a form open a bilingual editor on demand. The draft uses typed controls, displays limits, restores defaults locally and saves against the loaded revision. A revision conflict preserves edits until reload or dismissal. See the [form contract](../../plugin-forms.md).
 
 Overview offers Device setup for the bundled Steam Link and PICO Connect drivers. Prompt once when no plugin shows prior configuration, authorization or enablement. Selection only requests read-only hints. Granting native access requires a separate action. The input test owns a temporary Processing subscription, including cleanup when startup resolves after dismissal. Count only fresh frames from the selected plugin and show Avatar and OSC separately.

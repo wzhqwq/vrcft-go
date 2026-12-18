@@ -59,13 +59,13 @@ func (c *catalog) Scan(ctx context.Context) ([]plugins.InstalledPlugin, error) {
 	return items, nil
 }
 
-func (c *catalog) Install(id, path, digest string) (plugins.InstalledPlugin, error) {
+func (c *catalog) Install(id, path, digest, repository string) (plugins.InstalledPlugin, error) {
 	var empty plugins.InstalledPlugin
 	preview, err := pluginpackage.Inspect(path)
 	if err != nil || preview.Digest != digest || preview.Manifest.ID != id {
 		return empty, ErrChanged
 	}
-	r, err := c.store.Install(path, digest)
+	r, err := c.store.install(path, digest, repository)
 	if err != nil {
 		return empty, err
 	}
@@ -91,7 +91,10 @@ func (s *Store) plugin(r Receipt) (plugins.InstalledPlugin, error) {
 		Managed: &plugins.ManagedPackage{
 			Digest: r.Digest,
 			Gate:   s.gateFor(r), Publisher: preview.Metadata.Publisher,
-			Prepare:    func(path, digest string) (*plugins.PendingUpdate, error) { return s.prepareUpdate(r, path, digest) },
+			Repository: r.Repository,
+			Prepare: func(path, digest, repository string) (*plugins.PendingUpdate, error) {
+				return s.prepareUpdate(r, path, digest, repository)
+			},
 			Restricted: preview.Metadata.Mode == "restricted", UDPPort: preview.Metadata.UDPPort,
 			Stage:  func(dest string) error { return pluginpackage.Stage(path, dest, r.Digest) },
 			Verify: func() (pluginaccess.Request, error) { return s.Request(r, pluginaccess.Native) },

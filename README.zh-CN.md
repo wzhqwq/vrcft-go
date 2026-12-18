@@ -27,6 +27,8 @@ VRCFaceTracking-Go 是对 [VRCFaceTracking](https://github.com/benaclejames/VRCF
 
 更新本地插件时，选择相同 ID 的 ZIP，核对发布者、版本、能力和所需权限，再为新包单独授权。即使插件已停用，确认后也会试运行。握手成功后切换版本，保留设置和启停状态。试运行失败时保留旧版本，仅在原先已启用且授权仍有效时恢复运行。回退无法撤销原生插件对外部文件或系统的修改。
 
+在**插件 → 插件仓库**中输入可信来源提供的公开 HTTPS 索引地址，读取目录并搜索插件。点击**下载并检查**，核对来源和权限后再确认安装或替换。详见[仓库使用与发布说明](docs/plugin-repositories.md)。
+
 [Loopback Eye 示例](examples/loopback/README.md)演示了如何打包、安装和测试受限插件。它接收本机 UDP 数据并生成左眼睁开度，无需连接设备。
 
 在“插件”页点击**插件设置**即可编辑支持[声明式表单](docs/plugin-forms.md)的插件。停用时也可以编辑，无需授予运行权限。修改 Steam Link 或 PICO Connect 的 UDP 监听端口并保存后，请检查设备状态。端口被占用时，驱动可能无法应用新值。

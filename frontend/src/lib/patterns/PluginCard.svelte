@@ -19,6 +19,7 @@
     supportsRestricted?: boolean; restrictedAuthorized?: boolean; loopbackUDP?: number;
     onRestricted?: (token: string) => void;
     onAccess?: (token: string, allow: boolean) => void;
+    repository?: string;
     onRemove?: (token: string) => void;
     onConfigure?: () => void;
     loading?: boolean; error?: string; problem?: ProblemView;
@@ -26,7 +27,7 @@
     onCopyDiagnostic?: (text: string) => void;
   };
   let {supportsRestricted, restrictedAuthorized, loopbackUDP, onRestricted, onConfigure,
-    nativeToken, nativeAuthorized, nativeUnavailable, pluginSource, version, onAccess, onRemove,
+    nativeToken, nativeAuthorized, nativeUnavailable, pluginSource, version, onAccess, onRemove, repository,
     id, name, description, enabled, active = false, state: lifecycle = '', capabilities = [], frameRate = 0,
 	deviceStatus, troubleshooting, restartCount = 0, loading = false, error, problem, onCommand, onCopyDiagnostic}: Props = $props();
   let removing = $state(false)
@@ -86,9 +87,9 @@
   {#if nativeToken && onAccess}
     {#key nativeToken}
       {@const token = nativeToken}
-      {@const source = pluginSource === 'local' ? copy.pluginCard.local : pluginSource === 'dev' ? copy.pluginCard.dev : copy.pluginCard.builtin}
+      {@const source = repository || (pluginSource === 'local' ? copy.pluginCard.local : pluginSource === 'dev' ? copy.pluginCard.dev : copy.pluginCard.builtin)}
       <div class="grid gap-2 border-t border-border pt-3 text-sm">
-        <span class="text-text-muted">{source} · {version}</span>
+        <span class="break-all text-text-muted">{source} · {version}</span>
         {#if nativeAuthorized || restrictedAuthorized}
           <span>{restrictedAuthorized ? copy.pluginCard.restricted : copy.pluginCard.native}</span>
           {#if restrictedAuthorized && loopbackUDP}<span>{copy.pluginCard.relay} · 127.0.0.1:{loopbackUDP}</span>{/if}

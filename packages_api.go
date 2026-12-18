@@ -3,15 +3,18 @@ package main
 import (
 	"context"
 	"crypto/rand"
+	"os"
 	"sync"
 	"time"
 
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 	"github.com/wzhqwq/vrcft-go/internal/pluginaccess"
 	"github.com/wzhqwq/vrcft-go/internal/pluginpackage"
+	"github.com/wzhqwq/vrcft-go/internal/plugins"
 )
 
 type CurrentPackage struct {
+	Repository         string   `json:"repository,omitempty"`
 	Version            string   `json:"version"`
 	Publisher          string   `json:"publisher"`
 	SupportsRestricted bool     `json:"supportsRestricted"`
@@ -22,6 +25,7 @@ type CurrentPackage struct {
 }
 
 type PackagePreview struct {
+	Repository         string          `json:"repository,omitempty"`
 	Current            *CurrentPackage `json:"current,omitempty"`
 	SupportsRestricted bool            `json:"supportsRestricted,omitempty"`
 	LoopbackUDP        uint16          `json:"loopbackUDP,omitempty"`
@@ -36,16 +40,26 @@ type PackagePreview struct {
 }
 
 type packageSelection struct {
+	repository              string
 	instance                string
 	restricted              bool
 	id, path, digest, token string
 	generation              uint64
 }
 
+func (s packageSelection) cleanup() {
+	if s.repository != "" {
+		_ = os.Remove(s.path)
+	}
+}
+
 type packagePicker struct {
-	mu      sync.Mutex
-	pending packageSelection
-	choose  func(context.Context) (string, error)
+	repository pluginpackage.Repository
+	releases   map[string]pluginpackage.Release
+	generation uint64
+	mu         sync.Mutex
+	pending    packageSelection
+	choose     func(context.Context) (string, error)
 }
 
 func choosePackage(ctx context.Context) (string, error) {
@@ -59,6 +73,7 @@ func (api *PluginsAPI) PreviewPackage() PackagePreview {
 		return PackagePreview{Issue: "busy"}
 	}
 	defer picker.mu.Unlock()
+	picker.pending.cleanup()
 	picker.pending = packageSelection{}
 	api.mu.Lock()
 	session, generation, backend := api.session, api.generation, api.backend
@@ -82,6 +97,10 @@ func (api *PluginsAPI) PreviewPackage() PackagePreview {
 	if err != nil {
 		return PackagePreview{Issue: "invalid"}
 	}
+	return picker.review(backend, generation, path, "", result)
+}
+
+func (picker *packagePicker) review(backend pluginsBackend, generation uint64, path, repository string, result pluginpackage.Preview) PackagePreview {
 	m := result.Manifest
 	if validatePublicPluginID(m.ID) != nil || !validPublicText(m.Version, maxPublicPluginVersionBytes) {
 		return PackagePreview{Issue: "invalid"}
@@ -91,6 +110,8 @@ func (api *PluginsAPI) PreviewPackage() PackagePreview {
 	}
 	selection := packageSelection{id: m.ID, path: path, digest: result.Digest, token: rand.Text(), generation: generation, restricted: result.Metadata.Mode == "restricted"}
 	preview := PackagePreview{SupportsRestricted: selection.restricted, LoopbackUDP: result.Metadata.UDPPort, Token: selection.token, ID: m.ID, Name: m.Name, Version: m.Version, Publisher: result.Metadata.Publisher, Digest: result.Digest, Capabilities: capabilityNames(m.Capabilities)}
+	selection.repository = repository
+	preview.Repository = repository
 	if old, exists := findPluginSnapshot(backend.Plugins(), m.ID); exists {
 		if old.PluginSource != "local" || old.NativeToken == "" || old.NativeUnavailable {
 			return PackagePreview{Issue: "conflict"}
@@ -106,6 +127,7 @@ func (api *PluginsAPI) PreviewPackage() PackagePreview {
 			grant = "native"
 		}
 		preview.Current = &CurrentPackage{Version: old.Version, Publisher: old.PackagePublisher, SupportsRestricted: old.SupportsRestricted, LoopbackUDP: old.LoopbackUDP, Capabilities: capabilityNames(old.Capabilities), Grant: grant, Enabled: old.Enabled}
+		preview.Current.Repository = old.Repository
 	}
 	picker.pending = selection
 	return preview
@@ -123,6 +145,7 @@ func (api *PluginsAPI) InstallPackage(token string, reuse bool) bool {
 	}
 	picker.pending = packageSelection{}
 	picker.mu.Unlock()
+	defer selection.cleanup()
 	command, err := api.admitFor(selection.id, time.Minute)
 	if err != nil {
 		return false
@@ -134,7 +157,7 @@ func (api *PluginsAPI) InstallPackage(token string, reuse bool) bool {
 	if !ok || selection.generation != command.generation {
 		return false
 	}
-	err = owner.InstallPackage(command.ctx, selection.id, selection.path, selection.digest, reuse)
+	err = owner.InstallPackage(plugins.WithRepository(command.ctx, selection.repository), selection.id, selection.path, selection.digest, reuse)
 	api.refreshBackend(command.backend, command.generation, false)
 	return err == nil
 }
@@ -151,6 +174,7 @@ func (api *PluginsAPI) UpdatePackage(token, mode string) string {
 	}
 	picker.pending = packageSelection{}
 	picker.mu.Unlock()
+	defer s.cleanup()
 	cmd, err := api.admitFor(s.id, time.Minute)
 	if err != nil {
 		return "unchanged"
@@ -162,7 +186,7 @@ func (api *PluginsAPI) UpdatePackage(token, mode string) string {
 	if !ok || cmd.generation != s.generation {
 		return "unchanged"
 	}
-	committed, err := owner.UpdatePackage(cmd.ctx, s.id, s.instance, s.path, s.digest, pluginaccess.Mode(mode))
+	committed, err := owner.UpdatePackage(plugins.WithRepository(cmd.ctx, s.repository), s.id, s.instance, s.path, s.digest, pluginaccess.Mode(mode))
 	api.refreshBackend(cmd.backend, cmd.generation, false)
 	if !committed {
 		return "unchanged"
