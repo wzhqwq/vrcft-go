@@ -47,7 +47,9 @@
 			  </div>
 			{/if}
           </div>
-          {#if item.nativeToken && !item.nativeAuthorized && !item.restrictedAuthorized}
+          {#if plugins.state.snapshot?.safeMode || item.cleanupPending}
+            <Button label={copy.navigation.plugins} onclick={() => onNavigate('plugins')} />
+          {:else if item.nativeToken && !item.nativeAuthorized && !item.restrictedAuthorized}
             <Button label={copy.pluginCard.review} onclick={() => onNavigate('plugins')} />
           {:else}
             <button type="button" class="focus-ring rounded-lg border border-border p-2 disabled:opacity-50" aria-label={item.enabled ? copy.text.disablePlugin(item.name) : copy.pluginCard.enable(item.name)} title={item.enabled ? copy.text.disablePlugin(item.name) : copy.pluginCard.enable(item.name)} aria-pressed={item.enabled} disabled={plugins.state.pendingIds.has(item.id)} onclick={() => { void plugins.setEnabled(item.id, !item.enabled) }}><Power size={18} aria-hidden="true" /></button>

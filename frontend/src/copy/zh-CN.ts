@@ -61,6 +61,9 @@ export const copy = {
     },
   },
   pluginCard: {
+    safeMode: '安全启动已暂停所有插件。可停用、撤销授权或卸载故障插件。正常重启后，仍启用且已授权的插件会恢复运行。',
+    cleanupPending: '插件已停用并撤销授权，文件仍待清理。请关闭占用文件的程序后重试，或重启应用自动重试。',
+    retryCleanup: '重试清理',
     configure: '插件设置',
     local: '本地 ZIP', importZip: '从 ZIP 安装', inspect: '正在检查插件包…', install: '安装并保持停用',
     identical: '所选插件包与当前安装的内容相同。', reviewUpdate: '确认替换本地插件',

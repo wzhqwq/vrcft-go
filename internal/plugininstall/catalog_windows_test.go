@@ -112,4 +112,61 @@ func TestLiveInstall(t *testing.T) {
 	if err = m.UninstallPackage(t.Context(), "sample", current.NativeToken); err == nil {
 		t.Fatal("stale uninstall")
 	}
+	// The Windows handle does not share deletion. Removal must leave a
+	// retryable, non-runnable entry even after restarting the host.
+	lock, err := os.Open(filepath.Join(store.path("sample"), "payload", "sample.exe"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer lock.Close()
+	current, _ = m.Get("sample")
+	if err = m.UninstallPackage(t.Context(), "sample", current.NativeToken); !errors.Is(err, plugins.ErrCleanupPending) {
+		t.Fatal("expected pending cleanup", err)
+	}
+	current, _ = m.Get("sample")
+	if !current.CleanupPending || current.Enabled || current.NativeAuthorized || m.SetNativeAccess(t.Context(), "sample", current.NativeToken, true) == nil {
+		t.Fatal(current)
+	}
+	if err = m.Close(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	m = start()
+	current, ok = m.Get("sample")
+	if !ok || !current.CleanupPending || !current.NativeUnavailable {
+		t.Fatal(current)
+	}
+	lock.Close()
+	if err = m.UninstallPackage(t.Context(), "sample", current.NativeToken); err != nil {
+		t.Fatal(err)
+	}
+	if len(m.List()) != 0 {
+		t.Fatal(m.List())
+	}
+	if err = install(); err != nil {
+		t.Fatal(err)
+	}
+	// The receipt itself may be open in a backup or indexing tool.
+	receipt, err := os.Open(filepath.Join(store.path("sample"), "receipt.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer receipt.Close()
+	current, _ = m.Get("sample")
+	if err = m.UninstallPackage(t.Context(), "sample", current.NativeToken); !errors.Is(err, plugins.ErrCleanupPending) {
+		t.Fatal("receipt lock", err)
+	}
+	if _, err = store.Current("sample"); err == nil {
+		t.Fatal("removing receipt remained active")
+	}
+	if err = m.Close(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	receipt.Close()
+	m = start()
+	if len(m.List()) != 0 {
+		t.Fatal("startup did not complete cleanup")
+	}
+	if _, err = os.Stat(store.path("sample")); !os.IsNotExist(err) {
+		t.Fatal("residual directory", err)
+	}
 }

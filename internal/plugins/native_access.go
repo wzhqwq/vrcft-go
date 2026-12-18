@@ -20,12 +20,13 @@ import (
 // Native directory plugins predate package metadata. Bind consent to every
 // regular file, including dependencies, and to this catalog installation.
 type nativePermission struct {
-	mu         sync.Mutex
-	gate       *pluginaccess.Gate
-	plugin     InstalledPlugin
-	request    pluginaccess.Request
-	token      string
-	authorized bool
+	cleanupPending bool
+	mu             sync.Mutex
+	gate           *pluginaccess.Gate
+	plugin         InstalledPlugin
+	request        pluginaccess.Request
+	token          string
+	authorized     bool
 }
 
 func newNativePermission(gate *pluginaccess.Gate, p InstalledPlugin, installed time.Time) *nativePermission {
@@ -37,6 +38,7 @@ func newNativePermission(gate *pluginaccess.Gate, p InstalledPlugin, installed t
 		gate = p.Managed.Gate
 		r.gate = gate
 	}
+	r.cleanupPending = p.Managed != nil && p.Managed.CleanupPending
 	r.refresh()
 	if p.Managed != nil && p.Managed.Restricted {
 		candidate := r.request
@@ -153,7 +155,8 @@ func (r *nativePermission) overlay(s RuntimeSnapshot) RuntimeSnapshot {
 	s.NativeAuthorized = r.authorized && r.request.Mode == pluginaccess.Native
 	s.RestrictedAuthorized = r.authorized && r.request.Mode == pluginaccess.Restricted
 	s.PluginSource = string(r.plugin.Source)
-	s.NativeUnavailable = r.request.Digest == [32]byte{}
+	s.CleanupPending = r.cleanupPending
+	s.NativeUnavailable = r.cleanupPending || r.request.Digest == [32]byte{}
 	return s
 }
 
@@ -174,7 +177,7 @@ func (r *nativePermission) start(ctx context.Context) (*pluginaccess.Session, er
 func (r *nativePermission) change(token string, allow bool, mode pluginaccess.Mode) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if token == "" || token != r.token {
+	if r.cleanupPending || token == "" || token != r.token {
 		return pluginaccess.ErrNotAuthorized
 	}
 	if allow {
@@ -212,6 +215,9 @@ func (m *pluginManager) SetRestrictedAccess(ctx context.Context, id, token strin
 	return m.setAccess(ctx, id, token, true, pluginaccess.Restricted)
 }
 func (m *pluginManager) setAccess(ctx context.Context, id, token string, allow bool, mode pluginaccess.Mode) error {
+	if allow && m.options.SafeMode {
+		return ErrInvalidState
+	}
 	if err := ctx.Err(); err != nil {
 		return err
 	}

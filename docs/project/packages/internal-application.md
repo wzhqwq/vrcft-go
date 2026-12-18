@@ -50,6 +50,8 @@ checks:
 ---
 # Package: internal/application
 
+Safe mode allows directory discovery to skip damaged entries. Remove the tracking source when a managed uninstall succeeds or has retired the installation with cleanup pending.
+
 ## Purpose
 Compose the backend product services into one cancellable, avatar-aware lifecycle.
 ## Responsibilities

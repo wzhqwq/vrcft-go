@@ -42,6 +42,12 @@ Use **Plugins → Plugin settings** on drivers with a [configuration form](docs/
 
 The Steam Link plugin implements a documented OSC profile. Production testing with Steam Link connected to a Pico 4 Pro confirmed correct eye tracking data; expression and other tracking parameters were not verified in that test. Automated tests use synthetic packets. See the [plugin's documented limits](plugins/steamlink/README.md#input-evidence-and-limits).
 
+## Recover from a plugin failure
+
+Close the app and run `.\vrcft-go2.exe --safe-mode` in PowerShell from the installation directory. This launch skips invalid directory entries and pauses all plugins while preserving enabled preferences. In **Plugins**, disable a faulty entry, revoke access or uninstall a managed plugin. Start normally to resume enabled and authorized plugins. Repair invalid built-in or development files in their original locations before normal startup.
+
+If Windows holds files open during uninstall, the plugin stays disabled and loses its grant. Close the program holding the files and choose **Retry cleanup**, or restart to retry automatically. Settings are retained.
+
 ## Diagnostics
 
 On Windows, the app stores redacted JSON-line logs in `%APPDATA%\vrcft-go\logs\`. The **Diagnostics** page shows recent records and retains a startup failure even when the app cannot start its tracking backend. Use **Copy diagnostics** when reporting an issue.

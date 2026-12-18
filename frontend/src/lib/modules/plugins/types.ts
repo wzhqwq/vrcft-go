@@ -12,6 +12,7 @@ export interface PluginQuery {
 }
 
 export interface PluginView {
+  cleanupPending?: boolean
   repository?: string
   hasConfigForm?: boolean
   supportsRestricted?: boolean
@@ -45,6 +46,7 @@ export interface PluginView {
 }
 
 export interface PluginsView {
+  safeMode?: boolean
   readonly plugins: readonly PluginView[]
 }
 

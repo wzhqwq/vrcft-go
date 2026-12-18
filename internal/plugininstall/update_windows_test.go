@@ -158,6 +158,19 @@ func TestLiveUpdateRollback(t *testing.T) {
 	if err = m.Close(ctx); err != nil {
 		t.Fatal(err)
 	}
+	opts.SafeMode = true
+	start()
+	paused := m.List()[0]
+	if !paused.Enabled || !paused.NativeAuthorized || paused.SessionID != 0 || paused.PID != 0 {
+		t.Fatal("unsafe startup", paused)
+	}
+	if m.Enable(ctx, "sample") == nil || m.Restart(ctx, "sample") == nil || m.UpdatePackage(ctx, "sample", paused.NativeToken, first, d1, pluginaccess.Native) == nil {
+		t.Fatal("safe mode permitted execution")
+	}
+	if err = m.Close(ctx); err != nil {
+		t.Fatal(err)
+	}
+	opts.SafeMode = false
 	start()
 	if check("2.0.0").Repository != replacement {
 		t.Fatal("lost repository after restart")

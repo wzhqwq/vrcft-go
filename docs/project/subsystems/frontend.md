@@ -27,6 +27,8 @@ checks:
 ---
 # Subsystem: frontend
 
+In safe mode Overview and Plugins explain the paused session. Hide setup, installation, enablement and grant actions. Keep disabling, revocation and removal available. Pending cleanup is a problem state with a retry action.
+
 Plugin repository browsing starts only on explicit request. Search uses the loaded index. Download opens the shared install or replacement review. Dismissal releases a pending download. See [plugin repositories](../../plugin-repositories.md).
 
 Plugin cards with a form open a bilingual editor on demand. The draft uses typed controls, displays limits, restores defaults locally and saves against the loaded revision. A revision conflict preserves edits until reload or dismissal. See the [form contract](../../plugin-forms.md).

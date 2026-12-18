@@ -244,7 +244,7 @@ export function createPluginsModule(port: PluginsPort, processing?: Pick<Process
 
 function mapPluginsWire(wire: PluginListWire): PluginsView {
   const plugins = Object.freeze(wire.plugins.map(mapPluginWire))
-  return Object.freeze({plugins})
+  return Object.freeze({plugins, safeMode: wire.safeMode})
 }
 
 function mapPluginWire(plugin: PluginWire): PluginView {

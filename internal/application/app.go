@@ -195,6 +195,7 @@ func productionApplicationDependencies() applicationDependencies {
 			return tracking.NewPluginFrameSink(target), nil
 		},
 		newPluginManager: func(config normalizedConfig, sink plugins.FrameSink) (applicationPluginManager, error) {
+			config.pluginCatalog.SkipInvalid = config.pluginOptions.SafeMode
 			catalog, err := plugins.NewDirectoryCatalog(config.pluginCatalog)
 			if err != nil {
 				return nil, err

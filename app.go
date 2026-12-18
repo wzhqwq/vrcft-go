@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"sync"
 	"time"
 
@@ -34,7 +35,10 @@ type backendOperations interface {
 
 type ownedBackendFactory func(application.Config) (*application.Application, backendOperations, error)
 
+func safeModeRequested() bool { return slices.Contains(os.Args[1:], "--safe-mode") }
+
 func productionOwnedBackend(config application.Config) (*application.Application, backendOperations, error) {
+	config.PluginOptions.SafeMode = safeModeRequested()
 	backend, err := application.NewApp(config)
 	return backend, backend, err
 }

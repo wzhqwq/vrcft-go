@@ -29,6 +29,22 @@ func writeCatalogPlugin(t *testing.T, root, directory string, manifest Manifest)
 	return pluginDir
 }
 
+func TestRecoveryCatalogSkipsDamagedEntries(t *testing.T) {
+	root := t.TempDir()
+	if err := os.Mkdir(filepath.Join(root, "broken"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	writeCatalogPlugin(t, root, "ok", validManifest())
+	c, err := NewDirectoryCatalog(DirectoryCatalogConfig{BuiltinRoot: root, SkipInvalid: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	items, err := c.Scan(t.Context())
+	if err != nil || len(items) != 1 || items[0].Manifest.ID != validManifest().ID {
+		t.Fatal(items, err)
+	}
+}
+
 func newCatalog(t *testing.T, builtin string, devRoots ...string) Catalog {
 	t.Helper()
 	catalog, err := NewDirectoryCatalog(DirectoryCatalogConfig{

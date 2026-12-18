@@ -16,6 +16,7 @@ import (
 
 	"github.com/wzhqwq/vrcft-go/internal/pluginaccess"
 	"github.com/wzhqwq/vrcft-go/internal/pluginpackage"
+	"github.com/wzhqwq/vrcft-go/internal/plugins"
 )
 
 var (
@@ -122,6 +123,17 @@ func (s *Store) current(id string) (Receipt, error) {
 }
 
 func (s *Store) readReceipt(dir string) (Receipt, error) {
+	// A pending removal takes precedence even when the original receipt
+	// is locked and could not be deleted.
+	if _, err := os.Lstat(filepath.Join(dir, removalRecord)); !errors.Is(err, os.ErrNotExist) {
+		return Receipt{}, ErrChanged
+	}
+	return s.readRecord(dir, "receipt.json")
+}
+
+const removalRecord = "removing.json"
+
+func (s *Store) readRecord(dir, name string) (Receipt, error) {
 	info, err := os.Lstat(dir)
 	if err != nil {
 		return Receipt{}, err
@@ -129,7 +141,7 @@ func (s *Store) readReceipt(dir string) (Receipt, error) {
 	if !info.IsDir() {
 		return Receipt{}, ErrChanged
 	}
-	path := filepath.Join(dir, "receipt.json")
+	path := filepath.Join(dir, name)
 	info, err = os.Lstat(path)
 	if err != nil || !info.Mode().IsRegular() {
 		return Receipt{}, ErrChanged
@@ -147,7 +159,7 @@ func (s *Store) readReceipt(dir string) (Receipt, error) {
 	if len(data) > 4096 || json.Unmarshal(data, &receipt) != nil || receipt.ID == "" || s.path(receipt.ID) != dir || receipt.Installation == "" || len(receipt.Digest) != 64 {
 		return Receipt{}, ErrChanged
 	}
-	if receipt.Versioned {
+	if receipt.Versioned && name != removalRecord {
 		info, err := os.Lstat(s.versionDir(receipt))
 		if err != nil || !info.IsDir() {
 			return Receipt{}, ErrChanged
@@ -162,6 +174,13 @@ func (s *Store) readReceipt(dir string) (Receipt, error) {
 func (s *Store) Uninstall(expected Receipt) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	dir := s.path(expected.ID)
+	if pending, err := s.readRecord(dir, removalRecord); err == nil {
+		if pending != expected {
+			return ErrChanged
+		}
+		return s.finishRemoval(dir, pending)
+	}
 	current, err := s.current(expected.ID)
 	if err != nil {
 		return err
@@ -172,12 +191,51 @@ func (s *Store) Uninstall(expected Receipt) error {
 	if err := s.gateFor(expected).Revoke(expected.ID); err != nil {
 		return err
 	}
-	trash := filepath.Join(s.root, ".removing-"+rand.Text())
-	if err := os.Rename(s.path(expected.ID), trash); err != nil {
+	// Store the removal decision separately so even a locked receipt
+	// cannot resurrect the installation after a restart.
+	if err := writeRecord(dir, removalRecord, expected); err != nil {
 		return err
 	}
 	s.versionGates.Delete(expected)
-	return os.RemoveAll(trash)
+	return s.finishRemoval(dir, expected)
+}
+
+func (s *Store) finishRemoval(dir string, r Receipt) error {
+	receipt := filepath.Join(dir, "receipt.json")
+	if _, err := os.Lstat(receipt); !errors.Is(err, os.ErrNotExist) {
+		active, err := s.readRecord(dir, "receipt.json")
+		if err != nil || active != r {
+			return ErrChanged
+		}
+		if err := os.Remove(receipt); err != nil {
+			return errors.Join(plugins.ErrCleanupPending, err)
+		}
+	}
+	if err := removePayloads(dir, r); err != nil {
+		return errors.Join(plugins.ErrCleanupPending, err)
+	}
+	return nil
+}
+
+func removePayloads(dir string, r Receipt) error {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return err
+	}
+	for _, entry := range entries {
+		if entry.Name() != removalRecord {
+			if err := os.RemoveAll(filepath.Join(dir, entry.Name())); err != nil {
+				return err
+			}
+		}
+	}
+	if err := os.Remove(filepath.Join(dir, removalRecord)); err != nil {
+		return err
+	}
+	if err := os.Remove(dir); err != nil {
+		return errors.Join(err, writeRecord(dir, removalRecord, r))
+	}
+	return nil
 }
 
 // permissions binds a verified package to this instance. Only the user may

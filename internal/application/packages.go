@@ -2,6 +2,7 @@ package application
 
 import (
 	"context"
+	"errors"
 
 	"github.com/wzhqwq/vrcft-go/internal/pluginaccess"
 	"github.com/wzhqwq/vrcft-go/internal/plugins"
@@ -42,11 +43,11 @@ func (a *Application) UninstallPackage(ctx context.Context, id, token string) er
 	if !ok {
 		return ErrInvalidLifecycle
 	}
-	if err := owner.UninstallPackage(ctx, id, token); err != nil {
-		return err
+	err := owner.UninstallPackage(ctx, id, token)
+	if err == nil || errors.Is(err, plugins.ErrCleanupPending) {
+		a.tracking.RemoveSource(id)
 	}
-	a.tracking.RemoveSource(id)
-	return nil
+	return err
 }
 
 func (a *Application) SetRestrictedAccess(ctx context.Context, id, token string) error {

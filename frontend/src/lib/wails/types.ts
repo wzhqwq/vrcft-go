@@ -70,6 +70,7 @@ export interface PluginControlFailureWire {
 }
 
 export interface PluginListWire {
+  safeMode?: boolean
   revision: number
   updatedAt: string
   plugins: PluginWire[]
@@ -106,6 +107,7 @@ export interface PackagePreviewWire {
 }
 
 export interface PluginWire {
+  cleanupPending?: boolean
   repository?: string
   hasConfigForm?: boolean
   supportsRestricted?: boolean

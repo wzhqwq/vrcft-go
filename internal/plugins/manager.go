@@ -15,6 +15,7 @@ import (
 )
 
 type Options struct {
+	SafeMode         bool
 	NativeGate       *pluginaccess.Gate
 	HandshakeTimeout time.Duration
 	HeartbeatTimeout time.Duration
@@ -237,6 +238,9 @@ func (m *pluginManager) Start(ctx context.Context) error {
 		if m.options.NativeGate != nil {
 			permissions[id] = newNativePermission(m.options.NativeGate, plugin, preference.InstalledAt)
 			preference.Enabled = preference.Enabled && permissions[id].authorized
+		}
+		if m.options.SafeMode {
+			preference.Enabled = false
 		}
 		config := m.permissionSupervisorConfig(plugin, preference, permissions[id])
 		supervisor, err := m.deps.newSupervisor(config)
@@ -461,14 +465,8 @@ func overlayPreference(snapshot RuntimeSnapshot, preference PluginPreference) Ru
 }
 
 func (m *pluginManager) Enable(ctx context.Context, id string) error {
-	if m.options.NativeGate != nil {
-		s, ok := m.Get(id)
-		if !ok {
-			return ErrUnknownPlugin
-		}
-		if !s.NativeAuthorized && !s.RestrictedAuthorized {
-			return pluginaccess.ErrNotAuthorized
-		}
+	if m.options.SafeMode {
+		return ErrInvalidState
 	}
 	return m.updateEnabled(ctx, id, true, supervisorEnable)
 }
@@ -485,6 +483,14 @@ func (m *pluginManager) updateEnabled(
 ) error {
 	return m.persistAndCommand(ctx, id, func(settings *PluginSettings) (bool, error) {
 		preference := settings.Plugins[id]
+		if enabled && m.options.NativeGate != nil {
+			// An uninstall may have retired this installation while Enable
+			// waited for admission.
+			s, ok := m.Get(id)
+			if !ok || (!s.NativeAuthorized && !s.RestrictedAuthorized) {
+				return false, pluginaccess.ErrNotAuthorized
+			}
+		}
 		if preference.Enabled == enabled {
 			return false, nil
 		}
@@ -603,6 +609,9 @@ func (m *pluginManager) persistAndCommand(
 }
 
 func (m *pluginManager) Restart(ctx context.Context, id string) error {
+	if m.options.SafeMode {
+		return ErrInvalidState
+	}
 	return m.command(ctx, id, supervisorCommand{kind: supervisorRestart})
 }
 

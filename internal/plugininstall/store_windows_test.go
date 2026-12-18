@@ -89,6 +89,18 @@ func TestOfflineLifecycle(t *testing.T) {
 	if err = store.Uninstall(receipt); !errors.Is(err, ErrChanged) {
 		t.Fatal("stale uninstall", err)
 	}
+	// A leftover marker for an older installation must never delete the
+	// replacement, even when it has the same ID and payload digest.
+	dirPath := store.path(fresh.ID)
+	if err = writeRecord(dirPath, removalRecord, receipt); err != nil {
+		t.Fatal(err)
+	}
+	if err = store.Uninstall(receipt); !errors.Is(err, ErrChanged) {
+		t.Fatal("stale removal marker", err)
+	}
+	if err = os.Remove(filepath.Join(dirPath, removalRecord)); err != nil {
+		t.Fatal(err)
+	}
 	if err = store.Confirm(fresh, pluginaccess.Native); err != nil {
 		t.Fatal(err)
 	}

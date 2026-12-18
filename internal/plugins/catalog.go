@@ -18,12 +18,14 @@ type Catalog interface {
 }
 
 type DirectoryCatalogConfig struct {
+	SkipInvalid      bool
 	BuiltinRoot      string
 	DevRoots         []string
 	MaxManifestBytes int64
 }
 
 type directoryCatalog struct {
+	skipInvalid      bool
 	builtinRoot      string
 	devRoots         []string
 	maxManifestBytes int64
@@ -56,6 +58,7 @@ func NewDirectoryCatalog(config DirectoryCatalogConfig) (Catalog, error) {
 		return nil, errors.New("plugin catalog manifest size limit must be positive")
 	}
 	return &directoryCatalog{
+		skipInvalid:      config.SkipInvalid,
 		builtinRoot:      builtinRoot,
 		devRoots:         devRoots,
 		maxManifestBytes: maxManifestBytes,
@@ -69,11 +72,15 @@ func (c *directoryCatalog) Scan(ctx context.Context) ([]InstalledPlugin, error) 
 	plugins := make([]InstalledPlugin, 0)
 	seenIDs := make(map[string]struct{})
 	if err := c.scanRoot(ctx, c.builtinRoot, SourceBuiltin, false, seenIDs, &plugins); err != nil {
-		return nil, err
+		if !c.skipInvalid || ctx.Err() != nil {
+			return nil, err
+		}
 	}
 	for _, root := range c.devRoots {
 		if err := c.scanRoot(ctx, root, SourceDev, true, seenIDs, &plugins); err != nil {
-			return nil, err
+			if !c.skipInvalid || ctx.Err() != nil {
+				return nil, err
+			}
 		}
 	}
 	sort.Slice(plugins, func(i, j int) bool {
@@ -108,9 +115,15 @@ func (c *directoryCatalog) scanRoot(ctx context.Context, root string, source Sou
 		pluginRoot := filepath.Join(canonicalRoot, entry.Name())
 		entryInfo, err := os.Lstat(pluginRoot)
 		if err != nil {
+			if c.skipInvalid {
+				continue
+			}
 			return errors.New("plugin catalog entry cannot be inspected")
 		}
 		if entryInfo.Mode()&os.ModeSymlink != 0 || entryInfo.Mode()&os.ModeIrregular != 0 {
+			if c.skipInvalid {
+				continue
+			}
 			return errors.New("plugin catalog does not permit linked plugin directories")
 		}
 		if !entryInfo.IsDir() {
@@ -118,13 +131,22 @@ func (c *directoryCatalog) scanRoot(ctx context.Context, root string, source Sou
 		}
 		manifest, err := c.readManifest(pluginRoot)
 		if err != nil {
+			if c.skipInvalid {
+				continue
+			}
 			return fmt.Errorf("plugin catalog contains an invalid manifest: %w", err)
 		}
 		if _, exists := seenIDs[manifest.ID]; exists {
+			if c.skipInvalid {
+				continue
+			}
 			return fmt.Errorf("%w", ErrDuplicatePluginID)
 		}
 		executable, err := resolveEntrypoint(pluginRoot, manifest.Entrypoint)
 		if err != nil {
+			if c.skipInvalid {
+				continue
+			}
 			return fmt.Errorf("plugin catalog contains an invalid executable: %w", err)
 		}
 		seenIDs[manifest.ID] = struct{}{}

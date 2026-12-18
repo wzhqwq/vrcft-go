@@ -23,6 +23,7 @@ const (
 )
 
 type RuntimeSnapshot struct {
+	CleanupPending       bool
 	PackageDigest        string
 	PackagePublisher     string
 	Repository           string

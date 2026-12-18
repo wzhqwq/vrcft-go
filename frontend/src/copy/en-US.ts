@@ -42,6 +42,9 @@ export const copy = {
     },
   },
   pluginCard: {
+    safeMode: 'Safe mode paused all plugins. Disable, revoke access or uninstall here. Enabled and authorized plugins resume on normal startup.',
+    cleanupPending: 'Plugin disabled and access revoked. Close any program using its files, then retry cleanup or restart the app to retry automatically.',
+    retryCleanup: 'Retry cleanup',
     configure: 'Plugin settings',
     local: 'Local ZIP', importZip: 'Install from ZIP', inspect: 'Checking package…', install: 'Install and keep disabled',
     identical: 'This package is identical to the installed copy.', reviewUpdate: 'Review local plugin replacement',

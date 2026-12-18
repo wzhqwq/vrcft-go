@@ -67,6 +67,8 @@ blockers:
 ---
 # Package: root
 
+The desktop --safe-mode argument applies to one process. PluginsAPI.List exposes safeMode for the session and cleanupPending on affected cards.
+
 The plugin list exposes hasConfigForm. GetConfig returns a cloned form and saved document on demand. UpdateConfig checks the revision and field constraints before forwarding a write. See the [form contract](../../plugin-forms.md).
 
 ## Purpose

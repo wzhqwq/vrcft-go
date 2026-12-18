@@ -20,19 +20,22 @@ func repositoryFrom(ctx context.Context) string {
 	return index
 }
 
+var ErrCleanupPending = errors.New("plugins: uninstall cleanup pending")
+
 // ManagedPackage binds installation-specific operations to host-owned receipts.
 // Directory plugins have no removal callback.
 type ManagedPackage struct {
-	Digest     string
-	Gate       *pluginaccess.Gate
-	Publisher  string
-	Repository string
-	Prepare    func(path, digest, repository string) (*PendingUpdate, error)
-	Restricted bool
-	UDPPort    uint16
-	Stage      func(string) error
-	Verify     func() (pluginaccess.Request, error)
-	Remove     func() error
+	CleanupPending bool
+	Digest         string
+	Gate           *pluginaccess.Gate
+	Publisher      string
+	Repository     string
+	Prepare        func(path, digest, repository string) (*PendingUpdate, error)
+	Restricted     bool
+	UDPPort        uint16
+	Stage          func(string) error
+	Verify         func() (pluginaccess.Request, error)
+	Remove         func() error
 }
 
 type PackageManager interface {
@@ -139,14 +142,21 @@ func (m *pluginManager) UninstallPackage(ctx context.Context, id, token string) 
 	}
 	defer func() { target.admission <- struct{}{} }()
 	m.mu.RLock()
-	same := m.permissions[id] == permission
+	same := m.permissions[id] == permission && !m.settings.Plugins[id].Enabled
 	m.mu.RUnlock()
 	if !same || permission.overlay(RuntimeSnapshot{}).NativeToken != token {
 		return ErrInvalidState
 	}
 	// Disable has joined the session. Keep admission closed until removal is
-	// visible so no enable or automatic retry can race the directory rename.
-	if err = permission.plugin.Managed.Remove(); err != nil {
+	// visible so no enable or automatic retry can race cleanup.
+	permission.mu.Lock()
+	err = permission.plugin.Managed.Remove()
+	if errors.Is(err, ErrCleanupPending) {
+		permission.cleanupPending = true
+		permission.authorized = false
+	}
+	permission.mu.Unlock()
+	if err != nil {
 		return err
 	}
 	m.mu.Lock()

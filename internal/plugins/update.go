@@ -19,6 +19,9 @@ type PendingUpdate struct {
 var ErrUpdateTrial = errors.New("plugins: replacement failed verification or handshake")
 
 func (m *pluginManager) UpdatePackage(ctx context.Context, id, token, path, digest string, mode pluginaccess.Mode) (err error) {
+	if m.options.SafeMode {
+		return ErrInvalidState
+	}
 	if mode != pluginaccess.Native && mode != pluginaccess.Restricted {
 		return ErrInvalidState
 	}

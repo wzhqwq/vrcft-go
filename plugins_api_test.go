@@ -184,6 +184,7 @@ func TestPluginsAPIExposesOnlyApprovedWailsMethods(t *testing.T) {
 		name, typeName, jsonTag string
 	}
 	wantFields := []fieldContract{
+		{"CleanupPending", "bool", "cleanupPending,omitempty"},
 		{"Repository", "string", "repository,omitempty"},
 		{"HasConfigForm", "bool", "hasConfigForm,omitempty"},
 		{"SupportsRestricted", "bool", "supportsRestricted,omitempty"}, {"RestrictedAuthorized", "bool", "restrictedAuthorized,omitempty"}, {"LoopbackUDP", "uint16", "loopbackUDP,omitempty"},

@@ -93,6 +93,7 @@ type PluginControlFailureDTO struct {
 }
 
 type PluginListResponse struct {
+	SafeMode  bool        `json:"safeMode,omitempty"`
 	Revision  uint64      `json:"revision"`
 	UpdatedAt time.Time   `json:"updatedAt"`
 	Plugins   []PluginDTO `json:"plugins"`
@@ -100,6 +101,7 @@ type PluginListResponse struct {
 }
 
 type PluginDTO struct {
+	CleanupPending       bool                      `json:"cleanupPending,omitempty"`
 	Repository           string                    `json:"repository,omitempty"`
 	HasConfigForm        bool                      `json:"hasConfigForm,omitempty"`
 	SupportsRestricted   bool                      `json:"supportsRestricted,omitempty"`
@@ -239,6 +241,7 @@ func pluginDTO(snapshot plugins.RuntimeSnapshot) PluginDTO {
 		NativeAuthorized:    snapshot.NativeAuthorized,
 		NativeUnavailable:   snapshot.NativeUnavailable,
 		Repository:          snapshot.Repository,
+		CleanupPending:      snapshot.CleanupPending,
 		PluginSource:        snapshot.PluginSource,
 		ID:                  snapshot.ID,
 		Name:                snapshot.Name,

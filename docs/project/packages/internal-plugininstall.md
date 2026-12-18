@@ -14,6 +14,8 @@ checks:
 ---
 # Package: internal/plugininstall
 
+After revocation, write removing.json with the reviewed receipt before deleting files. It takes precedence over receipt.json. Only remove an existing active receipt if it matches that installation. Keep the marker until payload cleanup succeeds. On startup retry marked installations and expose a non-runnable entry if files remain locked.
+
 A receipt may record the originating index URL. Failed replacement keeps the previous origin. A successful replacement from a local ZIP clears it. See [plugin repositories](../../plugin-repositories.md).
 
 Use a single Store and host-private root outside discovery paths. Supply all reserved IDs at construction. Install stages an inspected archive and publishes a new receipt and payload together. Existing IDs are refused. Request, Confirm and Start recheck the receipt and installed files. Start creates an authorization session only.

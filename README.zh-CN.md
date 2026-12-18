@@ -41,6 +41,12 @@ VRCFaceTracking-Go 是对 [VRCFaceTracking](https://github.com/benaclejames/VRCF
 
 Steam Link 插件实现的是已有文档描述的 OSC 配置。此前连接 Pico 4 Pro 的 Steam Link 生产测试已确认眼动追踪数据正确；该测试未验证表情及其他追踪参数。自动化测试使用合成数据包。详见[插件的适用范围](plugins/steamlink/README.md#input-evidence-and-limits)。
 
+## 插件故障恢复
+
+关闭应用，在安装目录通过 PowerShell 运行 `.\vrcft-go2.exe --safe-mode`。本次启动会跳过无效的目录条目并暂停全部插件，保留原有启用偏好。可在“插件”页停用故障插件、撤销授权或卸载已安装的插件包。内置及开发目录的损坏文件需在原位置修复。下次正常启动时，仍启用且已授权的插件会恢复运行。
+
+如果卸载时 Windows 仍占用文件，插件会保持停用并撤销授权。关闭占用文件的程序后点击**重试清理**，或重启应用自动重试。卸载会保留设置。
+
 ## 诊断与日志
 
 Windows 上的脱敏 JSON 行日志保存在 `%APPDATA%\vrcft-go\logs\`。“诊断”页展示近期记录；即使追踪后端未能启动，也会保留启动故障信息。报告问题时可使用“复制诊断信息”。

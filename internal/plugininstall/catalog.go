@@ -42,7 +42,21 @@ func (c *catalog) Scan(ctx context.Context) ([]plugins.InstalledPlugin, error) {
 		if !entry.IsDir() || !strings.HasPrefix(entry.Name(), "installed-") {
 			continue
 		}
-		r, err := c.store.readReceipt(filepath.Join(c.store.root, entry.Name()))
+		dir := filepath.Join(c.store.root, entry.Name())
+		if pending, err := c.store.readRecord(dir, removalRecord); err == nil {
+			if seen[pending.ID] || c.store.reserved[pending.ID] {
+				continue
+			}
+			if err := c.store.Uninstall(pending); err != nil {
+				items = append(items, plugins.InstalledPlugin{Source: "local", Manifest: plugins.Manifest{ID: pending.ID, Name: pending.ID}, Managed: &plugins.ManagedPackage{
+					CleanupPending: true, Repository: pending.Repository,
+					Verify: func() (pluginaccess.Request, error) { return pluginaccess.Request{}, ErrChanged },
+					Remove: func() error { return c.store.Uninstall(pending) },
+				}})
+			}
+			continue
+		}
+		r, err := c.store.readReceipt(dir)
 		if err != nil || seen[r.ID] || c.store.reserved[r.ID] {
 			continue
 		}

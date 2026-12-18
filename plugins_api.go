@@ -662,6 +662,7 @@ func cloneTimePointer(value *time.Time) *time.Time {
 
 func pluginListResponse(envelope moduleEnvelope[[]PluginDTO], problem *Problem) PluginListResponse {
 	return PluginListResponse{
+		SafeMode: safeModeRequested(),
 		Revision: envelope.Revision, UpdatedAt: envelope.UpdatedAt,
 		Plugins: clonePluginDTOs(envelope.Value), Problem: cloneProblem(problem),
 	}

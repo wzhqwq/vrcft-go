@@ -23,6 +23,7 @@
   let preview = $state<PackagePreviewWire>({})
   let open = $state(false)
   let configuring = $state<{id:string; name:string} | null>(null)
+  const safeMode = $derived(plugins.state.snapshot?.safeMode)
   let busy = $state(false)
   let reuse = $state(false)
   let notice = $state('')
@@ -78,7 +79,8 @@
       const ok = remove ? await plugins.uninstallPackage?.(remove.id, remove.token)
         : preview.token && await plugins.installPackage?.(preview.token, reuse)
       failed = !ok
-      notice = !ok ? copy.pluginCard.failed : remove ? copy.pluginCard.removed : copy.pluginCard.installed
+      const cleanup = remove && plugins.state.snapshot?.plugins.some(p => p.id === remove.id && p.cleanupPending)
+      notice = cleanup ? copy.pluginCard.cleanupPending : !ok ? copy.pluginCard.failed : remove ? copy.pluginCard.removed : copy.pluginCard.installed
     } catch {
       failed = true
       notice = copy.pluginCard.failed
@@ -113,12 +115,12 @@
 </script>
 
 <main class="page-grid min-w-0" aria-label={copy.navigation.plugins}>
-  <PageHeader title={copy.navigation.plugins} description={copy.text.pluginsDescription}>
+  <PageHeader title={copy.navigation.plugins} description={safeMode ? copy.pluginCard.safeMode : copy.text.pluginsDescription}>
     {#snippet actions()}
-      {#if plugins.listRepository && plugins.previewRelease}
+      {#if !safeMode && plugins.listRepository && plugins.previewRelease}
         <RepositoryDialog {plugins} download={selectZip} disabled={busy || !plugins.state.snapshot} />
       {/if}
-      {#if plugins.previewPackage}
+      {#if !safeMode && plugins.previewPackage}
         <Button label={copy.pluginCard.importZip} disabled={busy || !plugins.state.snapshot} onclick={() => selectZip()} />
       {/if}
     {/snippet}
@@ -242,7 +244,7 @@
         {:else}
           <ResponsiveGrid columns={3} class="items-start">
             {#each plugins.state.visiblePlugins as plugin (plugin.id)}
-              <PluginCard {...plugin} loading={plugins.state.pendingIds.has(plugin.id)}
+              <PluginCard {...plugin} {safeMode} loading={busy || plugins.state.pendingIds.has(plugin.id)}
                 onConfigure={plugin.hasConfigForm && plugins.getConfig && plugins.updateConfig ? () => { configuring = {id:plugin.id, name:plugin.name} } : undefined}
                 error={plugin.lastError} problem={plugins.state.problems.get(plugin.id)}
                 onAccess={(token, allow) => { void plugins.setNativeAccess(plugin.id, token, allow) }}

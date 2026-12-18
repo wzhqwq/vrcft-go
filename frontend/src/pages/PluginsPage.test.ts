@@ -46,6 +46,22 @@ function fixture(initial = state()) {
 }
 
 describe('PluginsPage', () => {
+  it('keeps recovery actions available without offering launches in safe mode', async () => {
+    const items = [
+      plugin('stuck',{cleanupPending:true,nativeUnavailable:true,enabled:false,nativeToken:'retry',pluginSource:'local'}),
+      plugin('active',{nativeAuthorized:true,nativeToken:'active',enabled:true}),
+      plugin('paused',{nativeToken:'paused',enabled:false}),
+    ]
+    const {module,commands} = fixture(state({snapshot:{safeMode:true,plugins:items},visiblePlugins:items}))
+    render(PluginsPage,{props:{plugins:module}})
+    expect(screen.getByText(/安全启动/)).toBeVisible()
+    expect(screen.queryByRole('button',{name:'查看运行权限'})).toBeNull()
+    expect(screen.queryByRole('button',{name:'从 ZIP 安装'})).toBeNull()
+    await fireEvent.click(screen.getByRole('button',{name:'停用 Plugin active'}))
+    expect(commands.setEnabled).toHaveBeenCalledWith('active',false)
+    await fireEvent.click(screen.getByRole('button',{name:'重试清理'}))
+    expect(commands.uninstallPackage).toHaveBeenCalledWith('stuck','retry')
+  })
   it('downloads only on request and discards an unconfirmed repository review', async () => {
     const {module,commands} = fixture(state({visiblePlugins:[]}))
     const repository = 'https://example.org/index.json'
