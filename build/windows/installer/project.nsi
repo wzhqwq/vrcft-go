@@ -59,6 +59,9 @@ ManifestDPIAware true
 !insertmacro MUI_PAGE_WELCOME # Welcome to the installer page.
 # !insertmacro MUI_PAGE_LICENSE "resources\eula.txt" # Adds a EULA page to the installer
 !insertmacro MUI_PAGE_DIRECTORY # In which folder install page.
+!ifndef VRCFT_CORE_ONLY
+    !insertmacro MUI_PAGE_COMPONENTS
+!endif
 !insertmacro MUI_PAGE_INSTFILES # Installing page.
 !insertmacro MUI_PAGE_FINISH # Finished installation page.
 
@@ -71,7 +74,11 @@ ManifestDPIAware true
 #!finalize 'signtool --file "%1"'
 
 Name "${INFO_PRODUCTNAME}"
-OutFile "..\..\bin\${INFO_PROJECTNAME}-${ARCH}-installer.exe" # Name of the installer's file.
+!ifdef VRCFT_CORE_ONLY
+    OutFile "..\..\bin\${INFO_PROJECTNAME}-${ARCH}-core-installer.exe"
+!else
+    OutFile "..\..\bin\${INFO_PROJECTNAME}-${ARCH}-installer.exe"
+!endif
 !ifdef WAILS_INSTALL_SCOPE
   !if "${WAILS_INSTALL_SCOPE}" == "user"
     InstallDir "$LOCALAPPDATA\Programs\${INFO_PRODUCTNAME}"
@@ -87,7 +94,8 @@ Function .onInit
    !insertmacro wails.checkArchitecture
 FunctionEnd
 
-Section
+Section "${INFO_PRODUCTNAME}"
+    SectionIn RO
     !insertmacro wails.setShellContext
 
     !insertmacro wails.webview2runtime
@@ -96,16 +104,28 @@ Section
 
     !insertmacro wails.files
 
+    CreateShortcut "$SMPROGRAMS\${INFO_PRODUCTNAME}.lnk" "$INSTDIR\${PRODUCT_EXECUTABLE}"
+    CreateShortCut "$DESKTOP\${INFO_PRODUCTNAME}.lnk" "$INSTDIR\${PRODUCT_EXECUTABLE}"
+SectionEnd
+
+!ifndef VRCFT_CORE_ONLY
+Section "Steam Link"
     SetOutPath "$INSTDIR\plugins\steamlink"
     File "..\..\bin\plugins\steamlink\manifest.json"
     File "..\..\bin\plugins\steamlink\steamlink-plugin.exe"
+    WriteRegStr SHCTX "${UNINST_KEY}" "SteamLinkDir" "$INSTDIR"
+SectionEnd
+
+Section "PICO Connect"
     SetOutPath "$INSTDIR\plugins\pico-connect"
     File "..\..\bin\plugins\pico-connect\manifest.json"
     File "..\..\bin\plugins\pico-connect\pico-connect-plugin.exe"
-    SetOutPath "$INSTDIR"
+    WriteRegStr SHCTX "${UNINST_KEY}" "PicoConnectDir" "$INSTDIR"
+SectionEnd
+!endif
 
-    CreateShortcut "$SMPROGRAMS\${INFO_PRODUCTNAME}.lnk" "$INSTDIR\${PRODUCT_EXECUTABLE}"
-    CreateShortCut "$DESKTOP\${INFO_PRODUCTNAME}.lnk" "$INSTDIR\${PRODUCT_EXECUTABLE}"
+Section -Finish
+    SetOutPath "$INSTDIR"
 
     !insertmacro wails.associateFiles
     !insertmacro wails.associateCustomProtocols
@@ -118,7 +138,23 @@ Section "uninstall"
 
     RMDir /r "$AppData\${PRODUCT_EXECUTABLE}" # Remove the WebView2 DataPath
 
-    RMDir /r $INSTDIR
+    Delete "$INSTDIR\${PRODUCT_EXECUTABLE}"
+    !ifndef VRCFT_CORE_ONLY
+        SetRegView 64
+        ReadRegStr $0 SHCTX "${UNINST_KEY}" "SteamLinkDir"
+        ${If} $0 == "$INSTDIR"
+            Delete "$INSTDIR\plugins\steamlink\steamlink-plugin.exe"
+            Delete "$INSTDIR\plugins\steamlink\manifest.json"
+            RMDir "$INSTDIR\plugins\steamlink"
+        ${EndIf}
+        ReadRegStr $0 SHCTX "${UNINST_KEY}" "PicoConnectDir"
+        ${If} $0 == "$INSTDIR"
+            Delete "$INSTDIR\plugins\pico-connect\pico-connect-plugin.exe"
+            Delete "$INSTDIR\plugins\pico-connect\manifest.json"
+            RMDir "$INSTDIR\plugins\pico-connect"
+        ${EndIf}
+        RMDir "$INSTDIR\plugins"
+    !endif
 
     Delete "$SMPROGRAMS\${INFO_PRODUCTNAME}.lnk"
     Delete "$DESKTOP\${INFO_PRODUCTNAME}.lnk"
@@ -127,4 +163,5 @@ Section "uninstall"
     !insertmacro wails.unassociateCustomProtocols
 
     !insertmacro wails.deleteUninstaller
+    RMDir "$INSTDIR"
 SectionEnd

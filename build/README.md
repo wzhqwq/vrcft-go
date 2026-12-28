@@ -2,6 +2,34 @@
 
 The build directory is used to house all the build files and assets for your application. 
 
+## Windows x64 release
+
+Run once from the repository root in Windows PowerShell 5.1 or PowerShell 7.
+
+```powershell
+.\build\release-windows.ps1
+```
+
+Use the normal Windows build prerequisites (Git, Go, Wails v2, Node.js and pnpm).
+The script looks for NSIS on PATH and in the standard installation directories.
+If missing, it uses curl.exe to cache the portable NSIS 3.13 archive under
+`.tmp`, verifies its pinned SHA-256 and extracts it for this build only.
+For offline builds, provide NSIS locally and populate dependency caches first.
+
+Publish the four files in `build/bin/release/`.
+
+| File | Contents |
+| --- | --- |
+| `vrcft-go2-windows-x64.exe` | Standalone desktop executable. No plugins directory required. |
+| `vrcft-go2-windows-x64-bundle.zip` | Desktop executable, Steam Link and PICO Connect. Extract the whole archive before running. |
+| `vrcft-go2-windows-x64-core-setup.exe` | Desktop installer without bundled plugins. |
+| `vrcft-go2-windows-x64-bundle-setup.exe` | Desktop installer with two independently selectable plugins, both checked by default. |
+
+The installers target Windows x64 and include the Wails WebView2 bootstrapper.
+Installing a plugin does not grant permission to run it. Deselecting a component
+does not remove a previously installed copy. The script replaces the four release
+files on subsequent runs. It does not sign, upload or run the installers.
+
 ## Windows desktop and bundled plugins
 
 Run `./build/build-desktop.ps1` from PowerShell to produce
