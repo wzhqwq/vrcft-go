@@ -19,6 +19,7 @@ export interface PluginView {
   hasConfigForm?: boolean
   supportsRestricted?: boolean
   restrictedAuthorized?: boolean
+  configurablePort?: boolean
   loopbackUDP?: number
   nativeToken?: string
   nativeAuthorized?: boolean

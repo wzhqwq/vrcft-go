@@ -111,10 +111,31 @@
         {#if device.nativeUnavailable || !device.nativeToken}
           <p class="text-warning">{copy.pluginCard.unavailable}</p>
         {:else if !authorized}
-          <p class="text-sm">{t('This bundled driver needs native access to receive local UDP data directly.','此内置驱动需要原生权限，才能直接接收本机 UDP 数据。')}</p>
-          <p class="text-sm text-warning">{copy.pluginCard.risk}</p>
-          <Button label={copy.pluginCard.allow} disabled={plugins.state.pendingIds.has(selected)}
-            onclick={() => plugins.setNativeAccess(selected, device!.nativeToken!, true)} />
+          {@const token = device.nativeToken}
+          {#snippet nativeAccess()}
+            <p class="my-2 text-sm text-warning">{copy.pluginCard.risk}</p>
+            <Button label={copy.pluginCard.allow} tone="secondary" disabled={plugins.state.pendingIds.has(selected)}
+              onclick={() => plugins.setNativeAccess(selected, token, true)} />
+          {/snippet}
+          {#key token}
+            {#if device.supportsRestricted}
+              <p class="text-sm">{copy.pluginCard.sandbox}</p>
+              {#if device.loopbackUDP}
+                <p class="font-semibold">{copy.pluginCard.relay} · 127.0.0.1:{device.loopbackUDP}</p>
+              {/if}
+              {#if selected === 'pico-connect'}
+                <p class="text-sm text-text-muted">{t('The host checks PICO Connect and its transfer setting. The driver receives tracking packets only.', '由宿主检查 PICO Connect 进程和传输设置，驱动只接收追踪数据包。')}</p>
+              {/if}
+              <Button label={copy.pluginCard.allowRestricted} disabled={!plugins.setRestrictedAccess || plugins.state.pendingIds.has(selected)}
+                onclick={() => plugins.setRestrictedAccess?.(selected, token)} />
+              <details>
+                <summary class="focus-ring cursor-pointer text-sm">{copy.pluginCard.compatibility}</summary>
+                {@render nativeAccess()}
+              </details>
+            {:else}
+              {@render nativeAccess()}
+            {/if}
+          {/key}
         {:else if !device.enabled}
           <Button label={copy.pluginCard.enable(device.name)} disabled={plugins.state.pendingIds.has(selected)} onclick={() => plugins.setEnabled(selected, true)} />
         {:else}

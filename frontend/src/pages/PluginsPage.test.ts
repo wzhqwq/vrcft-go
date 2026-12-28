@@ -116,6 +116,22 @@ describe('PluginsPage', () => {
     await tick()
     expect(module.discardPackage).toHaveBeenCalledWith('review')
   })
+  it('protects the reviewed relay port from edits and default resets', async () => {
+    const item = plugin('steamlink', {hasConfigForm:true, configurablePort:true, restrictedAuthorized:true, loopbackUDP:9123})
+    const {module} = fixture(state({snapshot:{plugins:[item]}, visiblePlugins:[item]}))
+    module.getConfig = vi.fn(async () => ({
+      pluginId:item.id, revision:9, updatedAt:'', configRevision:3, data:'{"listenPort":9123}',
+      form:{fields:[{key:'listenPort',type:'integer',min:1,max:65535,default:'9015','en-US':'Port','zh-CN':'监听端口'}]},
+    }))
+    module.updateConfig = vi.fn()
+    render(PluginsPage, {props:{plugins:module}})
+    await fireEvent.click(screen.getByRole('button',{name:'插件设置'}))
+    const port = await screen.findByLabelText('监听端口')
+    expect(port).toHaveAttribute('readonly')
+    await fireEvent.click(screen.getByRole('button',{name:'恢复默认值'}))
+    expect(port).toHaveValue(9123)
+    expect(screen.getByRole('button',{name:'保存配置'})).toBeDisabled()
+  })
   it('edits typed settings with bounds and the loaded revision, retaining drafts on conflict', async () => {
     const item = plugin('steamlink', {hasConfigForm:true})
     const {module} = fixture(state({visiblePlugins:[item]}))

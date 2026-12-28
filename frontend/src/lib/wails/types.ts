@@ -113,6 +113,7 @@ export interface PluginWire {
   repository?: string
   hasConfigForm?: boolean
   supportsRestricted?: boolean
+  configurablePort?: boolean
   restrictedAuthorized?: boolean
   loopbackUDP?: number
   nativeToken?: string

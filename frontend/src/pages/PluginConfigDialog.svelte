@@ -15,8 +15,10 @@
   let original = $state('')
   let error = $state('')
   let saved = $state(false)
+  const plugin = $derived(plugins.state.snapshot?.plugins.find(item => item.id === id))
+  const lockPort = $derived(plugin?.restrictedAuthorized && plugin.configurablePort)
   const changed = $derived(JSON.stringify(values) !== original)
-  const invalid = $derived(fields.some(field => !valid(field)))
+  const invalid = $derived(fields.some(field => !valid(field)) || (lockPort && 'listenPort' in values && values.listenPort !== plugin?.loopbackUDP))
 
   function valid(field: PluginField) {
     const value = values[field.key]
@@ -98,12 +100,15 @@
           {:else}
             <input class="focus-ring w-32 rounded-lg border border-border bg-canvas p-2 tabular-nums"
               type="number" aria-label={label} min={field.min} max={field.max} step="1"
-              readonly={field.min === field.max} aria-invalid={!valid(field)} bind:value={values[field.key]} />
+              readonly={field.min === field.max || (lockPort && field.key === 'listenPort')} aria-invalid={!valid(field)} bind:value={values[field.key]} />
           {/if}
         </label>
+        {#if lockPort && field.key === 'listenPort'}
+          <p class="text-sm text-warning">{t('This port is bound to the current grant. Revoke access, save the new port, then review permissions again.', '端口已绑定当前授权。如需修改，请先撤销授权并停用，保存新端口后重新授权。')}</p>
+        {/if}
         {#if field.type === 'integer'}
           {#if field.max! > field.min! && field.max! - field.min! <= 200}
-            <input type="range" aria-label={label} min={field.min} max={field.max} step="1" bind:value={values[field.key]} />
+            <input type="range" disabled={lockPort && field.key === 'listenPort'} aria-label={label} min={field.min} max={field.max} step="1" bind:value={values[field.key]} />
           {/if}
           <span class={valid(field) ? 'text-sm text-text-muted' : 'text-sm text-warning'}>
             {field.min === field.max ? t('Fixed','固定值') + ' · ' + field.min : field.min + ' – ' + field.max + ' · ' + t('Default','默认值') + ' ' + field.default}
@@ -118,7 +123,7 @@
   {:else if fields.length}
     {#if saved && !changed}<p role="status" class="text-accent">{t('Saved. Check device status to confirm operation.', '已保存，请查看设备状态确认运行情况。')}</p>{/if}
     <div class="flex flex-wrap justify-between gap-2">
-      <Button label={t('Restore defaults','恢复默认值')} tone="secondary" disabled={busy} onclick={() => { values = defaults() }} />
+      <Button label={t('Restore defaults','恢复默认值')} tone="secondary" disabled={busy} onclick={() => { values = {...defaults(), ...(lockPort ? {listenPort: plugin?.loopbackUDP} : {})} }} />
       <Button label={t('Save settings','保存配置')} disabled={!changed || invalid || busy} onclick={save} />
     </div>
   {/if}
