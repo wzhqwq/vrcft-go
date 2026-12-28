@@ -11,12 +11,29 @@ import (
 	"time"
 
 	"github.com/Microsoft/go-winio"
+	"github.com/wzhqwq/vrcft-go/pkg/pluginapi"
 )
 
 // Loopback is the host's receive-only UDP stream for a restricted driver.
 type Loopback struct {
 	conn net.Conn
 	mu   sync.Mutex
+}
+
+func openRelay() (pluginapi.DatagramInput, error) {
+	return OpenLoopback(context.Background())
+}
+
+// ReadFrom receives one complete packet without disclosing sender metadata.
+func (l *Loopback) ReadFrom(dst []byte) (int, net.Addr, error) {
+	data, err := l.Receive(context.Background())
+	if err != nil {
+		return 0, nil, err
+	}
+	if len(data) > len(dst) {
+		return 0, nil, io.ErrShortBuffer
+	}
+	return copy(dst, data), nil, nil
 }
 
 // OpenLoopback negotiates the UDP extension before Main starts the v1

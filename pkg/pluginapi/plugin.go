@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"net"
 	"strings"
 
 	"github.com/wzhqwq/vrcft-go/pkg/trackingmodel"
@@ -14,6 +15,19 @@ const APIVersion uint16 = 1
 type Driver interface {
 	Descriptor() Descriptor
 	Run(context.Context, Host) error
+}
+
+// DatagramInput is receive-only. A host relay does not expose the sender
+// address. Close must unblock a pending ReadFrom.
+type DatagramInput interface {
+	ReadFrom([]byte) (int, net.Addr, error)
+	Close() error
+}
+
+// LoopbackDriver accepts a relay before Run when launched in restricted mode.
+type LoopbackDriver interface {
+	Driver
+	UseRelay(DatagramInput)
 }
 
 type Host interface {
