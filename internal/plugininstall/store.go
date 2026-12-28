@@ -13,6 +13,7 @@ import (
 	"os"
 	"path/filepath"
 	"sync"
+	"time"
 
 	"github.com/wzhqwq/vrcft-go/internal/pluginaccess"
 	"github.com/wzhqwq/vrcft-go/internal/pluginpackage"
@@ -211,7 +212,20 @@ func (s *Store) finishRemoval(dir string, r Receipt) error {
 			return errors.Join(plugins.ErrCleanupPending, err)
 		}
 	}
-	if err := removePayloads(dir, r); err != nil {
+	// Windows may briefly retain an executable mapping after process exit.
+	// Retry only while the durable removal marker still identifies this instance.
+	err := removePayloads(dir, r)
+	for _, delay := range []time.Duration{10 * time.Millisecond, 30 * time.Millisecond, 90 * time.Millisecond} {
+		if !errors.Is(err, os.ErrPermission) {
+			break
+		}
+		time.Sleep(delay)
+		if pending, readErr := s.readRecord(dir, removalRecord); readErr != nil || pending != r {
+			break
+		}
+		err = removePayloads(dir, r)
+	}
+	if err != nil {
 		return errors.Join(plugins.ErrCleanupPending, err)
 	}
 	return nil
