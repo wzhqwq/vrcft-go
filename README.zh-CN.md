@@ -17,7 +17,9 @@ VRCFaceTracking-Go 是一款 Windows 桌面应用，可通过 OSC 将本地插�
 
 VRCFaceTracking-Go 是对 [VRCFaceTracking](https://github.com/benaclejames/VRCFaceTracking) 的独立 Go 语言重新开发，并非 VRCFaceTracking 项目的官方版本，也不代表获得其认可。
 
-部分内置插件的开发借鉴了社区项目。其中，Steam Link 插件的 OSC 字段映射参考了 Valve 的相关设置文档和 [LinkFT](https://github.com/ykeara/LinkFT)；该适配器自行实现映射，没有复用 LinkFT 源码。具体参考资料和适用范围见 [Steam Link 来源说明](plugins/steamlink/README.md#input-evidence-and-limits)。
+**Steam Link** 插件的 OSC 字段映射参考了 Valve 的相关设置文档和 [LinkFT](https://github.com/ykeara/LinkFT)。该插件自行实现映射，没有复用 LinkFT 源码。具体参考资料和适用范围见 [Steam Link 来源说明](plugins/steamlink/README.md#input-evidence-and-limits)。
+
+**PICO 互联（PICO Connect）** 插件的协议 2 数据包解析和表情映射由本项目独立实现。感谢 [UnifiedPicoModule](https://github.com/WolalaQAQ/UnifiedPicoModule) 提供的[协议文档](https://github.com/WolalaQAQ/UnifiedPicoModule/blob/main/docs/protocol.md)和[表情索引定义](https://github.com/WolalaQAQ/UnifiedPicoModule/blob/main/Core/Contracts.cs)。开发时还参考了 [VRCFT 的 PICO 设置指南](https://docs.vrcft.io/docs/hardware/vr/pico/pico4pe)和 [PICO 官方 Unity 面部追踪文档](https://developer.picoxr.com/document/unity/face-tracking/)。协议支持范围见 [PICO 互联插件说明](plugins/pico-connect/README.md#sources-and-limits)。
 
 ## Windows 上手
 

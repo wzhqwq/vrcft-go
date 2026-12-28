@@ -17,7 +17,9 @@ VRCFaceTracking-Go is a Windows desktop app that sends face and eye tracking dat
 
 VRCFaceTracking-Go is an independent Go redevelopment of [VRCFaceTracking](https://github.com/benaclejames/VRCFaceTracking). It is not an official release of, or endorsed by, the VRCFaceTracking project.
 
-Some bundled plugin work draws on community projects. In particular, the Steam Link plugin's OSC field mapping was informed by Valve's documented settings and [LinkFT](https://github.com/ykeara/LinkFT). The adapter implements its own mapping and does not reuse LinkFT source code. See the [Steam Link source notes](plugins/steamlink/README.md#input-evidence-and-limits) for the specific references and limitations.
+The **Steam Link** plugin's OSC field mapping was informed by Valve's documented settings and [LinkFT](https://github.com/ykeara/LinkFT). The adapter implements its own mapping and does not reuse LinkFT source code. See the [Steam Link source notes](plugins/steamlink/README.md#input-evidence-and-limits) for the specific references and limitations.
+
+The **PICO Connect** plugin independently implements protocol 2 packet parsing and expression mapping. Thanks to [UnifiedPicoModule](https://github.com/WolalaQAQ/UnifiedPicoModule) for its [protocol documentation](https://github.com/WolalaQAQ/UnifiedPicoModule/blob/main/docs/protocol.md) and [expression slot definitions](https://github.com/WolalaQAQ/UnifiedPicoModule/blob/main/Core/Contracts.cs). We also consulted the [VRCFT PICO setup guide](https://docs.vrcft.io/docs/hardware/vr/pico/pico4pe) and [PICO's Unity face-tracking documentation](https://developer.picoxr.com/document/unity/face-tracking/). See the [PICO Connect source notes](plugins/pico-connect/README.md#sources-and-limits) for protocol coverage.
 
 ## Get started on Windows
 
