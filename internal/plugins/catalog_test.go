@@ -229,10 +229,20 @@ func TestDirectoryCatalogHandlesMissingRoots(t *testing.T) {
 			t.Fatalf("plugins = %+v, want only builtin plugin", plugins)
 		}
 	})
-	t.Run("missing builtin root is an error", func(t *testing.T) {
+	t.Run("standalone executable needs no builtin directory", func(t *testing.T) {
 		missingBuiltinRoot := filepath.Join(t.TempDir(), "missing")
+		got, err := newCatalog(t, missingBuiltinRoot).Scan(context.Background())
+		if err != nil || len(got) != 0 {
+			t.Fatalf("standalone scan = %v, %v", got, err)
+		}
+		if _, err := os.Stat(missingBuiltinRoot); !errors.Is(err, os.ErrNotExist) {
+			t.Fatal("scan should not create directories beside the executable")
+		}
+		if err := os.WriteFile(missingBuiltinRoot, nil, 0600); err != nil {
+			t.Fatal(err)
+		}
 		if _, err := newCatalog(t, missingBuiltinRoot).Scan(context.Background()); err == nil {
-			t.Fatal("Scan() error = nil, want missing builtin root rejection")
+			t.Fatal("expected an error for a file in place of the plugin directory")
 		}
 	})
 }

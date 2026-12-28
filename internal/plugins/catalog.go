@@ -71,13 +71,13 @@ func (c *directoryCatalog) Scan(ctx context.Context) ([]InstalledPlugin, error) 
 	}
 	plugins := make([]InstalledPlugin, 0)
 	seenIDs := make(map[string]struct{})
-	if err := c.scanRoot(ctx, c.builtinRoot, SourceBuiltin, false, seenIDs, &plugins); err != nil {
+	if err := c.scanRoot(ctx, c.builtinRoot, SourceBuiltin, seenIDs, &plugins); err != nil {
 		if !c.skipInvalid || ctx.Err() != nil {
 			return nil, err
 		}
 	}
 	for _, root := range c.devRoots {
-		if err := c.scanRoot(ctx, root, SourceDev, true, seenIDs, &plugins); err != nil {
+		if err := c.scanRoot(ctx, root, SourceDev, seenIDs, &plugins); err != nil {
 			if !c.skipInvalid || ctx.Err() != nil {
 				return nil, err
 			}
@@ -89,13 +89,14 @@ func (c *directoryCatalog) Scan(ctx context.Context) ([]InstalledPlugin, error) 
 	return plugins, nil
 }
 
-func (c *directoryCatalog) scanRoot(ctx context.Context, root string, source Source, optional bool, seenIDs map[string]struct{}, plugins *[]InstalledPlugin) error {
+func (c *directoryCatalog) scanRoot(ctx context.Context, root string, source Source, seenIDs map[string]struct{}, plugins *[]InstalledPlugin) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
 	canonicalRoot, err := filepath.EvalSymlinks(root)
 	if err != nil {
-		if optional && errors.Is(err, os.ErrNotExist) {
+		// The standalone release has no plugins directory beside the executable.
+		if errors.Is(err, os.ErrNotExist) {
 			return nil
 		}
 		return errors.New("plugin catalog root cannot be resolved")
