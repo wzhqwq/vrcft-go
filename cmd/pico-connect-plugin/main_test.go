@@ -22,6 +22,9 @@ func TestSourceManifestMatchesDriverDescriptor(t *testing.T) {
 	if err := manifest.Validate(); err != nil {
 		t.Fatal(err)
 	}
+	if manifest.Permissions == nil || *manifest.Permissions != (plugins.Permissions{LoopbackUDP: 29765, PortSetting: "listenPort"}) || manifest.ConfigForm == nil {
+		t.Fatal("missing relay permissions or settings")
+	}
 	descriptor := picoconnect.New().Descriptor()
 	if descriptor.ID != manifest.ID || descriptor.Name != manifest.Name || descriptor.Version != manifest.Version || descriptor.Description != manifest.Description || descriptor.Capabilities != manifest.Capabilities {
 		t.Fatalf("descriptor=%+v manifest=%+v", descriptor, manifest)

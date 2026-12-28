@@ -7,6 +7,8 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+
+	"github.com/wzhqwq/vrcft-go/pkg/pluginapi"
 )
 
 type datagram struct {
@@ -16,7 +18,8 @@ type datagram struct {
 }
 
 type receiver struct {
-	conn net.PacketConn
+	conn  net.PacketConn
+	relay pluginapi.DatagramInput
 
 	dropped atomic.Uint64
 
@@ -34,6 +37,17 @@ func listenReceiver(address string) (*receiver, error) {
 		return nil, err
 	}
 	return &receiver{conn: conn}, nil
+}
+
+func (d *Driver) UseRelay(input pluginapi.DatagramInput) {
+	d.listen = func(string) (*receiver, error) { return &receiver{relay: input}, nil }
+}
+
+func (r *receiver) input() pluginapi.DatagramInput {
+	if r.relay != nil {
+		return r.relay
+	}
+	return r.conn
 }
 
 func (r *receiver) localAddr() *net.UDPAddr {
@@ -54,7 +68,7 @@ func (r *receiver) run(ctx context.Context, epoch *atomic.Uint64, now func() tim
 
 	buffer := make([]byte, 65535)
 	for {
-		n, _, err := r.conn.ReadFrom(buffer)
+		n, _, err := r.input().ReadFrom(buffer)
 		if err != nil {
 			if ctx.Err() != nil || errors.Is(err, net.ErrClosed) {
 				return nil
@@ -81,7 +95,7 @@ func (r *receiver) run(ctx context.Context, epoch *atomic.Uint64, now func() tim
 
 func (r *receiver) close() error {
 	r.closeOnce.Do(func() {
-		r.closeErr = r.conn.Close()
+		r.closeErr = r.input().Close()
 	})
 	return r.closeErr
 }

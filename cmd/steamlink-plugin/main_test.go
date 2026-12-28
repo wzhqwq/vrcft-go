@@ -35,7 +35,12 @@ func TestSourceManifestMatchesDriverDescriptor(t *testing.T) {
 		Entrypoint:    "steamlink-plugin.exe",
 		Capabilities:  3,
 	}
+	if manifest.Permissions == nil || *manifest.Permissions != (plugins.Permissions{LoopbackUDP: 9015, PortSetting: "listenPort"}) || manifest.ConfigForm == nil {
+		t.Fatal("missing relay permissions or settings")
+	}
 	identity := manifest
+	identity.Permissions = nil
+	identity.ConfigForm = nil
 	identity.Troubleshooting = nil // Plugin-authored help is validated separately from driver identity.
 	if identity != wantManifest {
 		t.Fatalf("manifest identity = %#v, want %#v", identity, wantManifest)

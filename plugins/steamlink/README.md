@@ -40,7 +40,7 @@ will reject the duplicate `steamlink` ID.
 
 In Steam Link / SteamVR, enable the eye and face tracking sharing options and OSC
 output. Configure the OSC output port to match the plugin's `listenPort`; its
-default is `9015`. The plugin listens only on `127.0.0.1`, so one local sender is
+default is `9015`. In restricted mode the host listens on behalf of the plugin. Both modes listen only on `127.0.0.1`, so one local sender is
 supported. If another program already owns the port, select an unused port in the
 plugin configuration and change Steam Link to the same port. The plugin does not
 change SteamVR or Steam Link settings for you.

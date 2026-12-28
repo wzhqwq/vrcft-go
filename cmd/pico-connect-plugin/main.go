@@ -9,7 +9,7 @@ import (
 )
 
 func main() {
-	if err := pluginruntime.Main(picoconnect.New()); err != nil {
+	if err := pluginruntime.MainWithLoopback(picoconnect.New()); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}

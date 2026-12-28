@@ -21,6 +21,8 @@ Some bundled plugin work draws on community projects. In particular, the Steam L
 
 ## Get started on Windows
 
+Steam Link and PICO Connect support restricted mode. In **Overview → Device setup**, review the local UDP port and choose **Allow restricted access and enable** to have the host receive packets. To change a restricted port, revoke access, save the new port in plugin settings and grant access again. See [plugin permissions](docs/plugin-permissions.md) for the SDK and manifest contract.
+
 In **Plugins → Plugin repository**, enter a trusted public HTTPS index URL to browse packages. Choose **Download and inspect**, check the source and permissions, then confirm installation or replacement. See [how to use or publish a repository](docs/plugin-repositories.md).
 
 Before a plugin can run, open **Plugins → Review permissions**. Check the source, ID and version. For compatible plugins, review the requested loopback port and choose restricted access. Windows AppContainer runs a read-only copy with temporary session data. If isolation fails, the host stops the launch. Choose **Allow native access and enable** only if you trust it with your files, network and devices. Existing enabled preferences are preserved while waiting. Disabling preserves permission. **Revoke access and disable** removes it. Changed files require another review.
@@ -37,7 +39,7 @@ Use **Plugins → Plugin settings** on drivers with a [configuration form](docs/
 1. Build the desktop app with `./build/build-desktop.ps1` in PowerShell. The output is `build/bin/vrcft-go2.exe`, with the included plugins under `build/bin/plugins/`. You can also use `./build/build-desktop.ps1 -NSIS` to create an installer when NSIS is available. See [build instructions](build/README.md) for the artifact layout.
 2. Open **Overview → Device setup**. Select Steam Link or PICO Connect, check the port and follow the device instructions. Review access before enabling the plugin. Choose **Test input** to check for new frames without VRChat. Closing the dialog ends the test and leaves the plugin enabled. Check the Avatar OSC directory and optional fallback in **Settings**.
 3. If using Steam Link, enable its eye and face tracking sharing and OSC output in Steam Link / SteamVR. Match its output port to the plugin's `listenPort` (default `9015`), then enable **Steam Link** on the **Plugins** page. See the [Steam Link setup guide](plugins/steamlink/README.md) for details.
-   If using PICO Connect, see the [PICO Connect setup guide](plugins/pico-connect/README.md). The plugin requires transfer setting 2 and waits with a warning until PICO Connect is running with that setting.
+   If using PICO Connect, see the [PICO Connect setup guide](plugins/pico-connect/README.md). Use transfer setting 2. In restricted mode, Device setup checks PICO Connect and its transfer setting on demand.
 4. Open VRChat and check **Overview** for the active avatar, plugin activity, and OSC target. If tracking does not reach the avatar, open **Diagnostics** to inspect the startup state and recent logs.
 
 The Steam Link plugin implements a documented OSC profile. Production testing with Steam Link connected to a Pico 4 Pro confirmed correct eye tracking data; expression and other tracking parameters were not verified in that test. Automated tests use synthetic packets. See the [plugin's documented limits](plugins/steamlink/README.md#input-evidence-and-limits).

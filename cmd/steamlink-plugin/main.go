@@ -9,7 +9,7 @@ import (
 )
 
 func main() {
-	if err := pluginruntime.Main(steamlink.New()); err != nil {
+	if err := pluginruntime.MainWithLoopback(steamlink.New()); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}

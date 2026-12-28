@@ -8,6 +8,7 @@
   "protocolMax": 1,
   "entrypoint": "pico-connect-plugin.exe",
   "capabilities": 3,
+  "permissions": {"loopbackUDP": 29765, "portSetting": "listenPort"},
   "configForm": {
     "fields": [
       {"key": "listenPort", "type": "integer", "en-US": "Local UDP listen port", "zh-CN": "本机 UDP 监听端口", "min": 1, "max": 65535, "default": "29765"},

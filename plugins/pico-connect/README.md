@@ -11,7 +11,9 @@ This bundled plugin receives PICO 4 Pro / Enterprise eye and face expressions fr
 
 The plugin binds loopback only and does not change PICO Connect settings. Values are mapped from the first 52 expression slots. Gaze is derived from EyeLook shapes. Eyelid openness uses `(1 - EyeBlink) * (0.75 + 0.25 * EyeWide)`, matching the host's Steam Link convention: ordinary open is 0.75 and widened open is 1.0. EyeWide defaults to zero when absent; both source values are clamped to 0–1. EyeSquint remains a separate expression and does not change EyeLid. No pupil value is fabricated. Mapping and device behavior still need a hands-on expression check; the live session so far confirmed packet size, type, and rate, not correctness of every tracking parameter. In particular, whether partial squint changes EyeBlink continuously remains unverified.
 
-At startup and every two seconds, the plugin checks that `PICO Connect.exe` is running and `lab.faceTrackingTransferProtocol` in its settings file is `2`. If either check fails, it closes the receiver, reports the reason in device status, logs a warning once for each change, and keeps polling. Tracking resumes automatically when both checks pass. Restart PICO Connect after changing its transfer setting.
+In restricted mode, the host binds the selected loopback port and delivers packets over IPC. Use Device setup to check the process and transfer setting on demand. The restricted driver does not read vendor files or enumerate processes.
+
+In native compatibility mode, at startup and every two seconds, the plugin checks that `PICO Connect.exe` is running and `lab.faceTrackingTransferProtocol` in its settings file is `2`. If either check fails, it closes the receiver, reports the reason in device status, logs a warning once for each change, and keeps polling. Tracking resumes automatically when both checks pass. Restart PICO Connect after changing its transfer setting.
 
 When tracking is unavailable, the Overview and Plugins pages offer a help button with English and Chinese troubleshooting steps supplied by this plugin's manifest.
 

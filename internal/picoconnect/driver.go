@@ -21,6 +21,7 @@ const (
 )
 
 type Driver struct {
+	relay              pluginapi.DatagramInput
 	listen             func(*net.UDPAddr) (*net.UDPConn, error)
 	checkPrerequisites func() string
 	prerequisitePoll   time.Duration
@@ -28,6 +29,13 @@ type Driver struct {
 
 func New() *Driver {
 	return &Driver{listen: func(addr *net.UDPAddr) (*net.UDPConn, error) { return net.ListenUDP("udp4", addr) }, checkPrerequisites: checkPrerequisites, prerequisitePoll: prerequisitePollInterval}
+}
+
+// The host's device setup view checks vendor prerequisites. The sandbox
+// only receives packets and never opens vendor files or enumerates processes.
+func (d *Driver) UseRelay(input pluginapi.DatagramInput) {
+	d.relay = input
+	d.checkPrerequisites = nil
 }
 
 func (*Driver) Descriptor() pluginapi.Descriptor {
@@ -59,7 +67,7 @@ func (d *Driver) Run(ctx context.Context, host pluginapi.Host) error {
 	var pendingOversized uint64
 	var pendingQueueDropped uint64
 	var lastDiagnostic time.Time
-	var conn *net.UDPConn
+	var conn pluginapi.DatagramInput
 	var workerDone chan error
 	var cfg config
 	var cfgValid bool
@@ -89,9 +97,13 @@ func (d *Driver) Run(ctx context.Context, host pluginapi.Host) error {
 		if err != nil {
 			return err
 		}
-		next, err := d.listen(addr)
-		if err != nil {
-			return err
+		next := d.relay
+		if next == nil {
+			socket, err := d.listen(addr)
+			if err != nil {
+				return err
+			}
+			next = socket
 		}
 		closeReceiver()
 		transition()
@@ -99,11 +111,11 @@ func (d *Driver) Run(ctx context.Context, host pluginapi.Host) error {
 		cfgValid = true
 		conn = next
 		workerDone = make(chan error, 1)
-		go func(socket *net.UDPConn, done chan<- error) {
+		go func(socket pluginapi.DatagramInput, done chan<- error) {
 			buffer := make([]byte, 65535)
 			for {
 				readEpoch := epoch.Load()
-				n, _, err := socket.ReadFromUDP(buffer)
+				n, _, err := socket.ReadFrom(buffer)
 				if err != nil {
 					done <- err
 					return
