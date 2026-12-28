@@ -54,6 +54,7 @@ func TestLaunchEnvironmentReplacesCredentialKeysCaseInsensitively(t *testing.T) 
 	got, err := launchEnvironment([]string{
 		"UNRELATED=kept",
 		"VRCFT_PIPE_NAME=old-pipe",
+		"vrcft_udp_pipe=old-relay",
 		"vrcft_pipe_name=older-pipe",
 		"VRCFT_SESSION_TOKEN=old-token",
 		"another=value",
@@ -73,6 +74,9 @@ func TestLaunchEnvironmentReplacesCredentialKeysCaseInsensitively(t *testing.T) 
 	}
 	if got := values["VRCFT_SESSION_TOKEN"]; got != "new-token" {
 		t.Fatalf("session token = %q, want new-token", got)
+	}
+	if countEnvironmentKey(got, "VRCFT_UDP_PIPE") != 0 {
+		t.Fatal("inherited restricted pipe")
 	}
 	if countEnvironmentKey(got, "VRCFT_PIPE_NAME") != 1 {
 		t.Fatalf("pipe name key count = %d, want 1", countEnvironmentKey(got, "VRCFT_PIPE_NAME"))

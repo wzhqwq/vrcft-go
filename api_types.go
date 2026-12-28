@@ -106,6 +106,7 @@ type PluginDTO struct {
 	CleanupPending       bool                      `json:"cleanupPending,omitempty"`
 	Repository           string                    `json:"repository,omitempty"`
 	HasConfigForm        bool                      `json:"hasConfigForm,omitempty"`
+	ConfigurablePort     bool                      `json:"configurablePort,omitempty"`
 	SupportsRestricted   bool                      `json:"supportsRestricted,omitempty"`
 	RestrictedAuthorized bool                      `json:"restrictedAuthorized,omitempty"`
 	LoopbackUDP          uint16                    `json:"loopbackUDP,omitempty"`
@@ -238,7 +239,7 @@ type ProcessingSampleEvent struct {
 
 func pluginDTO(snapshot plugins.RuntimeSnapshot) PluginDTO {
 	return PluginDTO{
-		SupportsRestricted: snapshot.SupportsRestricted, RestrictedAuthorized: snapshot.RestrictedAuthorized, LoopbackUDP: snapshot.LoopbackUDP,
+		ConfigurablePort: snapshot.ConfigurablePort, SupportsRestricted: snapshot.SupportsRestricted, RestrictedAuthorized: snapshot.RestrictedAuthorized, LoopbackUDP: snapshot.LoopbackUDP,
 		NativeToken:         snapshot.NativeToken,
 		NativeAuthorized:    snapshot.NativeAuthorized,
 		NativeUnavailable:   snapshot.NativeUnavailable,

@@ -193,7 +193,7 @@ func launchEnvironment(base []string, pipeName, token string) ([]string, error) 
 			return nil, errors.New("plugins: invalid launch environment")
 		}
 		key, _, _ := strings.Cut(entry, "=")
-		if strings.EqualFold(key, "VRCFT_PIPE_NAME") || strings.EqualFold(key, "VRCFT_SESSION_TOKEN") {
+		if strings.EqualFold(key, "VRCFT_UDP_PIPE") || strings.EqualFold(key, "VRCFT_PIPE_NAME") || strings.EqualFold(key, "VRCFT_SESSION_TOKEN") {
 			continue
 		}
 		environment = append(environment, entry)

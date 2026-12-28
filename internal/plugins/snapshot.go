@@ -29,6 +29,7 @@ type RuntimeSnapshot struct {
 	PackageDigest        string
 	PackagePublisher     string
 	Repository           string
+	ConfigurablePort     bool
 	SupportsRestricted   bool
 	RestrictedAuthorized bool
 	LoopbackUDP          uint16

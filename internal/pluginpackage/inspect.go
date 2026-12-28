@@ -91,6 +91,9 @@ func validate(files map[string]source) (Preview, error) {
 	if (meta.Mode != "native" && meta.Mode != "restricted") || (meta.Mode == "native" && meta.UDPPort != 0) {
 		return Preview{}, errors.New("invalid mode or UDP port request")
 	}
+	if p := result.Manifest.Permissions; p != nil && (meta.Mode != "restricted" || meta.UDPPort != p.LoopbackUDP) {
+		return Preview{}, errors.New("package and manifest permissions disagree")
+	}
 	if len(meta.Publisher) > 256 || strings.TrimSpace(meta.Publisher) != meta.Publisher || strings.ContainsAny(meta.Publisher, "\r\n\x00") {
 		return Preview{}, errors.New("invalid publisher label")
 	}

@@ -40,6 +40,7 @@ type PackagePreview struct {
 }
 
 type packageSelection struct {
+	reviewedPort            uint16
 	repository              string
 	instance                string
 	restricted              bool
@@ -119,6 +120,15 @@ func (picker *packagePicker) review(backend pluginsBackend, generation uint64, p
 		if old.PackageDigest == selection.digest {
 			return PackagePreview{Issue: "identical"}
 		}
+		if m.Permissions != nil && m.Permissions.PortSetting != "" {
+			config, ok := backend.PluginConfig(m.ID)
+			port, valid := m.RestrictedPort(config.Data)
+			if !ok || !valid {
+				return PackagePreview{Issue: "conflict"}
+			}
+			preview.LoopbackUDP = port
+		}
+		selection.reviewedPort = preview.LoopbackUDP
 		selection.instance = old.NativeToken
 		grant := "none"
 		if old.RestrictedAuthorized {
@@ -186,7 +196,7 @@ func (api *PluginsAPI) UpdatePackage(token, mode string) string {
 	if !ok || cmd.generation != s.generation {
 		return "unchanged"
 	}
-	committed, err := owner.UpdatePackage(plugins.WithRepository(cmd.ctx, s.repository), s.id, s.instance, s.path, s.digest, pluginaccess.Mode(mode))
+	committed, err := owner.UpdatePackage(plugins.WithReviewedPort(plugins.WithRepository(cmd.ctx, s.repository), s.reviewedPort), s.id, s.instance, s.path, s.digest, pluginaccess.Mode(mode))
 	api.refreshBackend(cmd.backend, cmd.generation, false)
 	if !committed {
 		return "unchanged"

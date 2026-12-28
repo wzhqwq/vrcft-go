@@ -236,7 +236,7 @@ func (m *pluginManager) Start(ctx context.Context) error {
 		preference := settings.Plugins[id]
 		preference.Config = preference.Config.Clone()
 		if m.options.NativeGate != nil {
-			permissions[id] = newNativePermission(m.options.NativeGate, plugin, preference.InstalledAt)
+			permissions[id] = permissionForConfig(m.options.NativeGate, plugin, preference.InstalledAt, preference.Config.Data)
 			preference.Enabled = preference.Enabled && permissions[id].authorized
 		}
 		if m.options.SafeMode {
@@ -589,8 +589,25 @@ func (m *pluginManager) persistAndCommand(
 		return err
 	}
 	if changed {
+		m.mu.RLock()
+		permission := m.permissions[id]
+		m.mu.RUnlock()
+		var port uint16
+		var restricted bool
+		if command.kind == supervisorConfig && permission != nil {
+			port, restricted = permission.plugin.restrictedPort(next.Plugins[id].Config.Data)
+			permission.mu.Lock()
+			denied := permission.authorized && permission.request.Mode == pluginaccess.Restricted && (!restricted || port != permission.request.LoopbackUDP)
+			permission.mu.Unlock()
+			if denied {
+				return pluginaccess.ErrNotAuthorized
+			}
+		}
 		if err := m.store.Save(ctx, next); err != nil {
 			return err
+		}
+		if command.kind == supervisorConfig && permission != nil {
+			permission.updatePort(port, restricted)
 		}
 		m.mu.Lock()
 		m.settings = clonePluginSettings(next)

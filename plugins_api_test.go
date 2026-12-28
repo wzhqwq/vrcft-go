@@ -188,6 +188,7 @@ func TestPluginsAPIExposesOnlyApprovedWailsMethods(t *testing.T) {
 		{"CleanupPending", "bool", "cleanupPending,omitempty"},
 		{"Repository", "string", "repository,omitempty"},
 		{"HasConfigForm", "bool", "hasConfigForm,omitempty"},
+		{"ConfigurablePort", "bool", "configurablePort,omitempty"},
 		{"SupportsRestricted", "bool", "supportsRestricted,omitempty"}, {"RestrictedAuthorized", "bool", "restrictedAuthorized,omitempty"}, {"LoopbackUDP", "uint16", "loopbackUDP,omitempty"},
 		{"NativeToken", "string", "nativeToken,omitempty"}, {"NativeAuthorized", "bool", "nativeAuthorized,omitempty"},
 		{"NativeUnavailable", "bool", "nativeUnavailable,omitempty"}, {"PluginSource", "string", "pluginSource,omitempty"},

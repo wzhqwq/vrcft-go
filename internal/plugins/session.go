@@ -266,8 +266,8 @@ func (s *processSession) startAndWait() sessionResult {
 	var listener ipc.Listener
 	var isolated plugincontainment.Session
 	if grant != nil && grant.Request().Mode == pluginaccess.Restricted {
-		managed := s.config.Plugin.Managed
-		if managed == nil || !managed.Restricted || managed.Stage == nil {
+		stage := s.config.Plugin.stageFor(grant.Request())
+		if stage == nil {
 			result.Err = plugincontainment.ErrIsolation
 			return result
 		}
@@ -280,7 +280,7 @@ func (s *processSession) startAndWait() sessionResult {
 			}
 		}
 		isolated, err = plugincontainment.Launch(s.ctx, plugincontainment.Config{
-			PipeName: pipeName, Token: token, Entrypoint: s.config.Plugin.Manifest.Entrypoint, Stage: managed.Stage, Packets: packets,
+			PipeName: pipeName, Token: token, Entrypoint: s.config.Plugin.Manifest.Entrypoint, Stage: stage, Packets: packets,
 		})
 		if err != nil {
 			result.Err = errors.Join(plugincontainment.ErrIsolation, err)

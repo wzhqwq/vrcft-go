@@ -18,6 +18,13 @@ type PendingUpdate struct {
 
 var ErrUpdateTrial = errors.New("plugins: replacement failed verification or handshake")
 
+type reviewedPortKey struct{}
+
+// WithReviewedPort binds trial authorization to the endpoint displayed by the host.
+func WithReviewedPort(ctx context.Context, port uint16) context.Context {
+	return context.WithValue(ctx, reviewedPortKey{}, port)
+}
+
 func (m *pluginManager) UpdatePackage(ctx context.Context, id, token, path, digest string, mode pluginaccess.Mode) (err error) {
 	if m.options.SafeMode {
 		return ErrInvalidState
@@ -59,7 +66,16 @@ func (m *pluginManager) UpdatePackage(ctx context.Context, id, token, path, dige
 	if !p.Manifest.ConfigForm.Accepts(pref.Config.Data) {
 		return ErrInvalidState
 	}
-	permission := newNativePermission(p.Managed.Gate, p, pref.InstalledAt)
+	permission := permissionForConfig(p.Managed.Gate, p, pref.InstalledAt, pref.Config.Data)
+	if mode == pluginaccess.Restricted {
+		port, ok := ctx.Value(reviewedPortKey{}).(uint16)
+		if !ok {
+			port = p.Managed.UDPPort
+		}
+		if !permission.restricted || port != permission.port {
+			return pluginaccess.ErrNotAuthorized
+		}
+	}
 	if err = permission.change(permission.token, true, mode); err != nil {
 		return err
 	}

@@ -38,6 +38,20 @@ func fixture(test *testing.T) string {
 	return dir
 }
 
+func TestPackagePermissionAgreement(t *testing.T) {
+	dir := fixture(t)
+	data := strings.TrimSuffix(manifest, "}") + `,"permissions":{"loopbackUDP":9015}}`
+	if err := os.WriteFile(filepath.Join(dir, manifestName), []byte(data), 0600); err != nil {
+		t.Fatal(err)
+	}
+	for _, meta := range []Metadata{{Mode: "native"}, {Mode: "restricted", UDPPort: 9016}, {Mode: "restricted", UDPPort: 9015}} {
+		_, err := Pack(dir, filepath.Join(t.TempDir(), "plugin.zip"), meta)
+		if (err == nil) != (meta.UDPPort == 9015) {
+			t.Fatal(meta, err)
+		}
+	}
+}
+
 func TestPackageConfigForm(t *testing.T) {
 	dir := fixture(t)
 	fields := `,"configForm":{"fields":[

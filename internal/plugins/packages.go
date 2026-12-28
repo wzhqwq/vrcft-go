@@ -93,6 +93,7 @@ func (m *pluginManager) InstallPackage(ctx context.Context, id, path, digest str
 	if !p.Manifest.ConfigForm.Accepts(pref.Config.Data) {
 		return ErrInvalidState
 	}
+	permission.updatePort(p.restrictedPort(pref.Config.Data))
 	next.Plugins[id] = pref
 	supervisor, err := m.deps.newSupervisor(m.permissionSupervisorConfig(p, pref, permission))
 	if err != nil {

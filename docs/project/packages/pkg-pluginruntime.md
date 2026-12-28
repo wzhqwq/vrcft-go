@@ -32,6 +32,8 @@ checks:
 Run a vendor driver inside a managed plugin process.
 
 ## Responsibilities
+
+`MainWithLoopback` supplies the public `pluginapi.LoopbackDriver` with receive-only input before the control handshake when the host provides a UDP pipe. A failed negotiation returns an error. See the [driver contract](../../plugin-permissions.md).
 Perform handshake, initialize the driver, deliver ordered controls, selectively deliver latest frames, serialize writes through one writer, preserve metadata-only Lip capability negotiation/publication, apply heartbeat, status, and log policies, and perform bounded shutdown.
 
 ## Non-responsibilities

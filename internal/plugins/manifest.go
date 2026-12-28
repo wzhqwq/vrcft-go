@@ -24,7 +24,14 @@ const (
 	SourceDev     Source = "dev"
 )
 
+// Permissions declares support for restricted execution in a directory or package.
+type Permissions struct {
+	LoopbackUDP uint16 `json:"loopbackUDP,omitempty"`
+	PortSetting string `json:"portSetting,omitempty"`
+}
+
 type Manifest struct {
+	Permissions     *Permissions             `json:"permissions,omitempty"`
 	ConfigForm      *ConfigForm              `json:"configForm,omitempty"`
 	SchemaVersion   int                      `json:"schemaVersion"`
 	ID              string                   `json:"id"`
@@ -76,6 +83,19 @@ func (m Manifest) Validate() error {
 	}
 	if err := validateEntrypoint(m.Entrypoint); err != nil {
 		return fmt.Errorf("%w: %w", ErrInvalidManifest, err)
+	}
+	if p := m.Permissions; p != nil && p.PortSetting != "" {
+		valid := false
+		if m.ConfigForm != nil && p.PortSetting == "listenPort" && p.LoopbackUDP != 0 {
+			for _, f := range m.ConfigForm.Fields {
+				if f.Key == p.PortSetting && f.Type == "integer" && f.Default == fmt.Sprint(p.LoopbackUDP) && f.Min != nil && *f.Min >= 1 && f.Max != nil && *f.Max <= 65535 {
+					valid = true
+				}
+			}
+		}
+		if !valid {
+			return fmt.Errorf("%w: invalid UDP port setting", ErrInvalidManifest)
+		}
 	}
 	if !m.ConfigForm.valid() {
 		return fmt.Errorf("%w: invalid configuration form", ErrInvalidManifest)

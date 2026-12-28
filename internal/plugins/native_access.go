@@ -10,6 +10,7 @@ import (
 	"io"
 	"io/fs"
 	"os"
+	"path/filepath"
 	"reflect"
 	"sync"
 	"time"
@@ -20,6 +21,8 @@ import (
 // Native directory plugins predate package metadata. Bind consent to every
 // regular file, including dependencies, and to this catalog installation.
 type nativePermission struct {
+	restricted     bool
+	port           uint16
 	verifyErr      error
 	crashPaused    bool
 	pauseFailed    bool
@@ -33,6 +36,10 @@ type nativePermission struct {
 }
 
 func newNativePermission(gate *pluginaccess.Gate, p InstalledPlugin, installed time.Time) *nativePermission {
+	return permissionForConfig(gate, p, installed, nil)
+}
+
+func permissionForConfig(gate *pluginaccess.Gate, p InstalledPlugin, installed time.Time, data []byte) *nativePermission {
 	identity := fmt.Sprintf("%s\x00%s\x00%d", p.Source, p.RootDir, installed.UnixNano())
 	r := &nativePermission{gate: gate, plugin: p, request: pluginaccess.Request{
 		PluginID: p.Manifest.ID, Installation: fmt.Sprintf("%x", sha256.Sum256([]byte(identity))), Mode: pluginaccess.Native,
@@ -41,12 +48,13 @@ func newNativePermission(gate *pluginaccess.Gate, p InstalledPlugin, installed t
 		gate = p.Managed.Gate
 		r.gate = gate
 	}
+	r.port, r.restricted = p.restrictedPort(data)
 	r.cleanupPending = p.Managed != nil && p.Managed.CleanupPending
 	r.refresh()
-	if p.Managed != nil && p.Managed.Restricted {
+	if r.restricted {
 		candidate := r.request
 		candidate.Mode = pluginaccess.Restricted
-		candidate.LoopbackUDP = p.Managed.UDPPort
+		candidate.LoopbackUDP = r.port
 		if err := gate.Check(candidate); err == nil || errors.Is(err, pluginaccess.ErrPaused) {
 			r.request = candidate
 		}
@@ -58,6 +66,10 @@ func newNativePermission(gate *pluginaccess.Gate, p InstalledPlugin, installed t
 }
 
 func directoryDigest(p InstalledPlugin) ([32]byte, error) {
+	return scanDirectory(p, nil)
+}
+
+func scanDirectory(p InstalledPlugin, dest *os.Root) ([32]byte, error) {
 	var empty [32]byte
 	info, err := os.Lstat(p.RootDir)
 	if err != nil || !info.IsDir() {
@@ -91,7 +103,24 @@ func directoryDigest(p InstalledPlugin) ([32]byte, error) {
 		}
 		defer f.Close()
 		h := sha256.New()
-		reader := io.TeeReader(io.LimitReader(f, info.Size()+1), h)
+		var sink io.Writer = h
+		var out *os.File
+		if dest != nil {
+			path, err := filepath.Localize(name)
+			if err != nil {
+				return err
+			}
+			if err = dest.MkdirAll(filepath.Dir(path), 0700); err != nil {
+				return err
+			}
+			out, err = dest.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
+			if err != nil {
+				return err
+			}
+			defer out.Close()
+			sink = io.MultiWriter(h, out)
+		}
+		reader := io.TeeReader(io.LimitReader(f, info.Size()+1), sink)
 		if name == "manifest.json" {
 			if info.Size() > 64<<10 {
 				return pluginaccess.ErrNotAuthorized
@@ -103,6 +132,11 @@ func directoryDigest(p InstalledPlugin) ([32]byte, error) {
 			}
 		} else if n, err := io.Copy(io.Discard, reader); err != nil || n != info.Size() {
 			return pluginaccess.ErrNotAuthorized
+		}
+		if out != nil {
+			if err := out.Sync(); err != nil {
+				return err
+			}
 		}
 		files[name] = [32]byte(h.Sum(nil))
 		return nil
@@ -120,13 +154,26 @@ func directoryDigest(p InstalledPlugin) ([32]byte, error) {
 	return sha256.Sum256(data), err
 }
 
+func (r *nativePermission) updatePort(port uint16, restricted bool) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.port != port || r.restricted != restricted {
+		r.port, r.restricted = port, restricted
+		r.token = rand.Text()
+		if !r.authorized {
+			r.request.Mode = pluginaccess.Native
+			r.request.LoopbackUDP = 0
+		}
+	}
+}
+
 func (r *nativePermission) refresh() bool {
 	if managed := r.plugin.Managed; managed != nil {
 		req, err := managed.Verify()
 		r.verifyErr = err
 		if err == nil && r.request.Mode == pluginaccess.Restricted && managed.Restricted {
 			req.Mode = pluginaccess.Restricted
-			req.LoopbackUDP = managed.UDPPort
+			req.LoopbackUDP = r.port
 		}
 		if err != nil || req != r.request || r.token == "" {
 			r.request = req
@@ -157,9 +204,10 @@ func (r *nativePermission) overlay(s RuntimeSnapshot) RuntimeSnapshot {
 		s.PackagePublisher = managed.Publisher
 		s.Repository = managed.Repository
 		s.PackageDigest = managed.Digest
-		s.SupportsRestricted = managed.Restricted
-		s.LoopbackUDP = managed.UDPPort
 	}
+	s.ConfigurablePort = r.plugin.Manifest.Permissions != nil && r.plugin.Manifest.Permissions.PortSetting != ""
+	s.SupportsRestricted = r.restricted
+	s.LoopbackUDP = r.port
 	s.NativeAuthorized = r.authorized && r.request.Mode == pluginaccess.Native
 	s.RestrictedAuthorized = r.authorized && r.request.Mode == pluginaccess.Restricted
 	s.PluginSource = string(r.plugin.Source)
@@ -196,10 +244,10 @@ func (r *nativePermission) change(token string, allow bool, mode pluginaccess.Mo
 		req.Mode = mode
 		req.LoopbackUDP = 0
 		if mode == pluginaccess.Restricted {
-			if r.plugin.Managed == nil || !r.plugin.Managed.Restricted {
+			if !r.restricted {
 				return pluginaccess.ErrNotAuthorized
 			}
-			req.LoopbackUDP = r.plugin.Managed.UDPPort
+			req.LoopbackUDP = r.port
 		}
 		if err := r.gate.Confirm(req); err != nil {
 			return err
@@ -246,16 +294,26 @@ func (m *pluginManager) setAccess(ctx context.Context, id, token string, allow b
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	if _, err := m.controlTarget(id); err != nil {
+	target, err := m.controlTarget(id)
+	if err != nil {
+		return err
+	}
+	if err = acquireManagerToken(ctx, target.admission); err != nil {
 		return err
 	}
 	m.mu.RLock()
 	r := m.permissions[id]
+	if target.supervisor != m.supervisors[id] {
+		r = nil
+	}
 	m.mu.RUnlock()
 	if r == nil {
+		target.admission <- struct{}{}
 		return ErrInvalidState
 	}
-	if err := r.change(token, allow, mode); err != nil {
+	err = r.change(token, allow, mode)
+	target.admission <- struct{}{}
+	if err != nil {
 		if !allow && !errors.Is(err, pluginaccess.ErrNotAuthorized) {
 			return errors.Join(err, m.Disable(ctx, id))
 		}

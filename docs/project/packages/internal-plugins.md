@@ -125,6 +125,8 @@ Catalog scanning is deterministic. Control and event queues are bounded, a slow 
 
 ## Security boundaries
 
+The [permission contract](../../plugin-permissions.md) applies to directory and managed installations. The gate binds a restricted grant to the resolved loopback port. Configuration writes and approval serialize per plugin. Changing the port requires revocation first. A restricted directory launch hashes files while copying them to the isolated package and compares that digest with the authorized request before startup.
+
 The desktop manager supplies a native authorization gate. Directory plugins use the canonical root, source, installation timestamp, manifest and all regular file contents. Each scan issues a new review identifier. Confirmation and every process start recheck the files. An unapproved enabled preference is preserved while the supervisor waits. Revocation cancels the session and uses bounded shutdown. Directory grants do not isolate native code or guarantee termination of independently spawned descendants.
 
 Catalog entries and executable paths must remain within validated roots. Manifests and settings use strict, size-bounded decoding; settings are written with secure temporary permissions and atomic replacement. Each launch injects a fresh local endpoint and session token, validates authentication and descriptor/protocol compatibility before readiness, and keeps token and configuration contents out of public error text.
