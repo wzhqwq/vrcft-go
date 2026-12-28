@@ -143,6 +143,8 @@ describe('OverviewPage', () => {
     mount(runtimeState(), [plugin('lip', {state: 'crashed', active: false, lastError: 'sensor unplugged'})])
     const row = screen.getByTestId('overview-plugin-row')
     expect(row).toHaveTextContent('sensor unplugged')
+    expect(within(row).getByLabelText('Eye 输出能力').querySelector('.lucide-eye')).not.toBeNull()
+    expect(within(row).getByLabelText('Expression 输出能力').querySelector('.lucide-scan-face')).not.toBeNull()
     expect(within(row).getByLabelText('Lip 输出能力').querySelector('.lucide-smile')).not.toBeNull()
   })
 

@@ -47,3 +47,37 @@ for (const viewport of viewports) {
     await expectNoHorizontalOverflow(page)
   })
 }
+
+test('plugin cards wrap horizontally and stack at full width in narrow windows', async ({page}) => {
+  await page.setViewportSize({width: 1440, height: 900})
+  await installWailsMocks(page)
+  await page.goto('/')
+  await page.getByRole('button', {name: '插件', exact: true}).click()
+  const cards = page.locator('main article')
+  await expect(cards.first()).toBeVisible()
+  const layout = () => cards.evaluateAll(items => items.map(item => {
+    const {width, x, y} = item.getBoundingClientRect()
+    const list = item.parentElement!
+    return {width, x, y, max: getComputedStyle(item).maxWidth, listWidth: list.clientWidth,
+      display: getComputedStyle(list).display, direction: getComputedStyle(list).flexDirection}
+  }))
+  const wide = await layout()
+  expect(wide[0]).toMatchObject({display: 'flex', direction: 'row'})
+  expect(wide[0].max).not.toBe('none')
+  expect(wide[1].y).toBe(wide[0].y)
+  expect(wide[1].x).toBeGreaterThan(wide[0].x)
+  await page.setViewportSize({width: 660, height: 800})
+  const narrow = await layout()
+  expect(narrow[0]).toMatchObject({direction: 'column', max: 'none'})
+  expect(Math.abs(narrow[0].width - narrow[0].listWidth)).toBeLessThan(1)
+  expect(narrow[1].y).toBeGreaterThan(narrow[0].y)
+  await cards.first().getByRole('button', {name: '详情与管理'}).click()
+  await expect(cards.first().getByText('重启次数')).toBeVisible()
+  // The sticky page header extends into the page gutter. Check the list itself.
+  expect(await cards.first().evaluate(card => {
+    const list = card.parentElement!
+    return list.scrollWidth <= list.clientWidth
+      && list.getBoundingClientRect().right <= document.documentElement.clientWidth
+      && document.documentElement.scrollWidth <= document.documentElement.clientWidth
+  })).toBe(true)
+})

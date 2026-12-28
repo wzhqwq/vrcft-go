@@ -6,7 +6,7 @@
   import {copyText} from '../lib/presentation/clipboard.js'
   import {Button, Dialog, TextField} from '../lib/components/ui/index.js'
   import type {PackagePreviewWire} from '../lib/wails/types.js'
-  import {Inline, PageHeader, ResponsiveGrid, Stack} from '../lib/components/layout/index.js'
+  import {Inline, PageHeader, Stack} from '../lib/components/layout/index.js'
   import {PluginCard, EmptyState, ProblemBanner, StatusCard} from '../lib/patterns/index.js'
   import type {PluginFilter, PluginsModule} from '../lib/modules/plugins/types.js'
 
@@ -242,7 +242,7 @@
         {#if plugins.state.visiblePlugins.length === 0}
           <EmptyState title={copy.text.noMatchingPlugins} description={copy.text.adjustFilters} />
         {:else}
-          <ResponsiveGrid columns={3} class="items-start">
+          <div class="plugin-list">
             {#each plugins.state.visiblePlugins as plugin (plugin.id)}
               <PluginCard {...plugin} {safeMode} loading={busy || plugins.state.pendingIds.has(plugin.id)}
                 onConfigure={plugin.hasConfigForm && plugins.getConfig && plugins.updateConfig ? () => { configuring = {id:plugin.id, name:plugin.name} } : undefined}
@@ -254,7 +254,7 @@
                 onCommand={({pluginId, enabled}) => { void plugins.setEnabled(pluginId, enabled) }}
                 onCopyDiagnostic={copyText} />
             {/each}
-          </ResponsiveGrid>
+          </div>
         {/if}
 
         {#if plugins.state.pageCount > 1}
@@ -278,3 +278,27 @@
     </Stack>
   {/if}
 </main>
+
+<style>
+  .plugin-list {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 0.875rem;
+    min-width: 0;
+  }
+  .plugin-list > :global(article) {
+    flex: 1 1 21rem;
+    max-width: 28rem;
+  }
+  @media (max-width: 48rem) {
+    .plugin-list {
+      flex-flow: column nowrap;
+      align-items: stretch;
+    }
+    .plugin-list > :global(article) {
+      flex: none;
+      max-width: none;
+    }
+  }
+</style>

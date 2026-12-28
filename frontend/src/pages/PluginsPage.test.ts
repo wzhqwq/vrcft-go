@@ -46,12 +46,32 @@ function fixture(initial = state()) {
 }
 
 describe('PluginsPage', () => {
+  it('keeps tracking visible while hiding revocation behind the card disclosure', async () => {
+    const item = plugin('eye', {nativeToken: 'reviewed', nativeAuthorized: true, pluginSource: 'builtin'})
+    const {module, commands} = fixture(state({visiblePlugins: [item]}))
+    render(PluginsPage, {props: {plugins: module}})
+    expect(screen.getByText('60.0 FPS')).toBeVisible()
+    expect(screen.getByText('眼动').querySelector('.lucide-eye')).not.toBeNull()
+    expect(screen.getByText('表情').querySelector('.lucide-scan-face')).not.toBeNull()
+    expect(screen.queryByRole('button', {name: '撤销授权并停用'})).toBeNull()
+    const manage = screen.getByRole('button', {name: '详情与管理'})
+    expect(manage).toHaveAttribute('aria-expanded', 'false')
+    await fireEvent.click(manage)
+    expect(manage).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByText('已授权原生运行')).toBeVisible()
+    expect(commands.setNativeAccess).not.toHaveBeenCalled()
+    await fireEvent.click(screen.getByRole('button', {name: '撤销授权并停用'}))
+    expect(commands.setNativeAccess).toHaveBeenCalledWith('eye', 'reviewed', false)
+  })
+
   it('shows a crash pause and checks the displayed installation without granting access', async () => {
     const item = plugin('driver',{crashPaused:true, nativeToken:'instance', pluginSource:'local',state:'crashed',consecutiveFailures:5})
     const {module,commands} = fixture(state({visiblePlugins:[item]}))
     module.checkIntegrity = vi.fn(async () => 'verified')
     render(PluginsPage,{props:{plugins:module}})
     expect(screen.getByText(/已暂停自动重启/)).toBeVisible()
+    expect(screen.queryByRole('button',{name:'检查文件完整性'})).toBeNull()
+    await fireEvent.click(screen.getByRole('button',{name:'详情与管理'}))
     await fireEvent.click(screen.getByRole('button',{name:'检查文件完整性'}))
     expect(module.checkIntegrity).toHaveBeenCalledWith('driver','instance')
     await screen.findByText(/文件与安装记录一致/)
@@ -167,6 +187,8 @@ describe('PluginsPage', () => {
     const builtin = plugin('builtin', {nativeToken:'other', pluginSource:'builtin'})
     const injected = fixture(state({visiblePlugins:[local,builtin]}))
     render(PluginsPage, {props: {plugins: injected.module}})
+    expect(screen.queryByRole('button',{name:'卸载插件'})).toBeNull()
+    await fireEvent.click(screen.getAllByRole('button',{name:'详情与管理'})[0])
     await fireEvent.click(screen.getByRole('button', {name:'卸载插件'}))
     expect(injected.commands.uninstallPackage).not.toHaveBeenCalled()
     await fireEvent.click(screen.getByRole('button', {name:'确认卸载'}))
@@ -248,7 +270,7 @@ describe('PluginsPage', () => {
 	  summary: {total: 1, enabled: 1, active: 1, problem: 1}}))
 	render(PluginsPage, {props: {plugins: injected.module}})
 	expect(screen.getByText('Start PICO Connect')).toBeVisible()
-	expect(screen.getAllByText('设备异常').length).toBeGreaterThan(0)
+	expect(screen.getByText('设备异常')).toBeVisible()
   })
 
   it('reacts to loading, valid-empty, no-data problem, and stale retained snapshot views', async () => {

@@ -1,5 +1,6 @@
 <script lang="ts">
-  import {CircleAlert, Glasses, Power, ScanFace, Smile} from 'lucide-svelte'
+  import {CircleAlert, Power} from 'lucide-svelte'
+  import PluginCapabilityIcon from './PluginCapabilityIcon.svelte'
   import {Button} from '../components/ui/index.js'
   import PluginTroubleshootingDialog from './PluginTroubleshootingDialog.svelte'
   import type {PageId} from '../components/layout/NavigationItems.svelte'
@@ -34,9 +35,12 @@
               {#if item.active && item.state === 'running' && item.frameRate > 0}<span>{Math.round(item.frameRate)} FPS</span>{/if}
             </div>
             <div class="mt-2 flex items-center gap-2 text-text-muted">
-              {#if item.capabilities.some((capability) => capability.toLowerCase() === 'eye')}<span title={copy.text.eyeCapability} aria-label={copy.text.eyeCapability}><Glasses size={17} aria-hidden="true" /></span>{/if}
-              {#if item.capabilities.some((capability) => capability.toLowerCase() === 'expression')}<span title={copy.text.expressionCapability} aria-label={copy.text.expressionCapability}><ScanFace size={17} aria-hidden="true" /></span>{/if}
-              {#if item.capabilities.some((capability) => capability.toLowerCase() === 'lip')}<span title={copy.text.lipCapability} aria-label={copy.text.lipCapability}><Smile size={17} aria-hidden="true" /></span>{/if}
+              {#each ['eye', 'expression', 'lip'] as key}
+                {#if item.capabilities.some((capability) => capability.toLowerCase() === key)}
+                  {@const label = key === 'eye' ? copy.text.eyeCapability : key === 'expression' ? copy.text.expressionCapability : copy.text.lipCapability}
+                  <span title={label} aria-label={label}><PluginCapabilityIcon capability={key} /></span>
+                {/if}
+              {/each}
             </div>
             {#if plugins.state.problems.get(item.id)}<p class="mt-2 break-words text-sm text-danger">{plugins.state.problems.get(item.id)?.detail}</p>{/if}
             {#if item.lastError}<p class="mt-2 break-words text-sm text-danger">{item.lastError}</p>{/if}

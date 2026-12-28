@@ -42,6 +42,8 @@ export const copy = {
     },
   },
   pluginCard: {
+    origin: 'Source & version',
+    manage: 'Details & management', tracking: {eye: 'Eyes', expression: 'Expression', lip: 'Lips'},
     crashPaused: 'Automatic restarts paused after repeated failures. Check files and settings, then review permissions again when ready.',
     pauseFailed: 'Could not save the pause. Disable this plugin before exiting to prevent it from starting next time.',
     checkIntegrity: 'Check file integrity',

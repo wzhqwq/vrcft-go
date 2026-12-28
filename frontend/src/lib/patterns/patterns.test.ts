@@ -27,11 +27,13 @@ describe('shared UI patterns', () => {
     expect(screen.getByText('90.2 FPS')).toBeVisible();
   });
 
-  it('hides frame rate while a plugin is inactive but keeps diagnostic details', () => {
+  it('hides frame rate while a plugin is inactive but keeps diagnostic details', async () => {
     render(PluginCard, {props: {id: 'tracker', name: 'Tracker', enabled: true, active: false, state: 'stopped', frameRate: 90.5, restartCount: 2}});
     const card = screen.getByRole('article', {name: 'Tracker'});
     expect(card).not.toHaveTextContent('FPS');
     expect(card).toHaveTextContent('已停止');
+    expect(within(card).queryByText('重启次数')).toBeNull();
+    await fireEvent.click(within(card).getByRole('button', {name: '详情与管理'}));
     expect(within(card).getByText('重启次数')).toBeVisible();
     expect(within(card).getByText('2')).toBeVisible();
   });

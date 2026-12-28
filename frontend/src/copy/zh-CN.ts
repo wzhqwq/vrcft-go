@@ -61,6 +61,8 @@ export const copy = {
     },
   },
   pluginCard: {
+    origin: '来源与版本',
+    manage: '详情与管理', tracking: {eye: '眼动', expression: '表情', lip: '口型'},
     crashPaused: '插件连续启动或运行失败，已暂停自动重启。请检查文件和配置，排除故障后重新确认运行权限。',
     pauseFailed: '暂停状态未能写入磁盘。请在退出前停用插件，避免下次启动时再次运行。',
     checkIntegrity: '检查文件完整性',
